@@ -216,7 +216,26 @@
       border-radius: 12px;
       padding: 18px;
     }
-    .footer-agency h4 { color: #5EEAD4; margin-bottom: 8px; }
+    .footer-agency h4 { color: #5EEAD4; margin-bottom: 10px; }
+    .footer-agency-thumb {
+      display: block;
+      width: 100%;
+      height: 82px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--rail-border);
+      margin-bottom: 12px;
+      background: var(--rail);
+    }
+    .footer-agency-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+      transition: transform 180ms ease;
+    }
+    .footer-agency-thumb:hover img { transform: scale(1.03); }
     .footer-agency p {
       font-size: 13.5px;
       line-height: 1.55;
@@ -364,6 +383,9 @@
 
         <div class="footer-agency">
           <h4>Need a Website?</h4>
+          <a class="footer-agency-thumb" href="https://portaloneagency.com" target="_blank" rel="noopener noreferrer">
+            <img src="/assets/portalone-site.webp" alt="Portal One Agency website preview">
+          </a>
           <p>PortalDrop is built by <strong>Portal One Agency</strong>. We design and launch fast, custom websites for local businesses, churches, and founders.</p>
           <a class="footer-agency-btn" href="https://portaloneagency.com" target="_blank" rel="noopener noreferrer">Need a Website? &rarr;</a>
         </div>
