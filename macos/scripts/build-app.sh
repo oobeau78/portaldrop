@@ -24,7 +24,7 @@ build_arch() {
   local target="${arch}-apple-macosx14.0"
   local out="$TMP_BUILD/$arch"
 
-  swiftc "${SDK_FLAGS[@]}" -O -parse-as-library \
+  swiftc ${SDK_FLAGS[@]+"${SDK_FLAGS[@]}"} -O -parse-as-library \
     -target "$target" \
     "$TMP_BUILD"/Sources/PortalDropCore/*.swift \
     -emit-module -emit-library \
@@ -33,7 +33,7 @@ build_arch() {
     -o "$out/libPortalDropCore.dylib" \
     -Xlinker -install_name -Xlinker "@executable_path/../Frameworks/libPortalDropCore.dylib"
 
-  swiftc "${SDK_FLAGS[@]}" -O -parse-as-library \
+  swiftc ${SDK_FLAGS[@]+"${SDK_FLAGS[@]}"} -O -parse-as-library \
     -target "$target" \
     -I "$out" -L "$out" -lPortalDropCore \
     "$TMP_BUILD"/Sources/PortalDropApp/*.swift \
