@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PortalDrop — Setup Guide &amp; FAQ (Mac, Windows &amp; Android)</title>
+  <meta name="description" content="Step-by-step setup instructions, macOS Gatekeeper and Windows SmartScreen guides, QR pairing help, and frequently asked questions for PortalDrop.">
+  <link rel="canonical" href="https://portaldrop.portaloneagency.com/help.html">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#111621">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --rail: #111621;
+      --rail-elev: #192131;
+      --rail-card: #1F293B;
+      --rail-border: #2C384E;
+      --mat: #F6F7F9;
+      --surface: #FFFFFF;
+      --ink: #111621;
+      --muted: #3D4A5C;
+      --hairline: #DCE2EB;
+      --teal: #0D9488;
+      --teal-aa: #0F766E;
+      --teal-hover: #115E59;
+      --emerald: #059669;
+      --amber: #D97706;
+      --display: "Archivo", -apple-system, BlinkMacSystemFont, sans-serif;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--sans);
+      background: var(--mat);
+      color: var(--ink);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .calibration-strip {
+      height: 3px;
+      background: linear-gradient(90deg, #0D9488 0 38%, #059669 38% 68%, #D97706 68% 88%, #64748B 88% 100%);
+    }
+
+    .stage {
+      background:
+        radial-gradient(900px 420px at 85% 0%, rgba(13,148,136,0.16), transparent 60%),
+        var(--rail);
+      color: #F8FAFC;
+      border-bottom: 1px solid var(--rail-border);
+    }
+
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      color: #FFFFFF;
+      text-decoration: none;
+      font-family: var(--display);
+      font-weight: 800;
+      font-size: 19px;
+      letter-spacing: -0.02em;
+    }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #0D9488, #0F766E);
+      display: grid;
+      place-items: center;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.28);
+    }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 14px;
+    }
+    .nav-right a {
+      color: #CBD5E1;
+      text-decoration: none;
+      font-weight: 500;
+      transition: color 140ms ease;
+    }
+    .nav-right a:hover, .nav-right a.active { color: #FFFFFF; }
+    .telemetry {
+      display: inline-flex;
+      gap: 6px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 6px 10px;
+      border-radius: 99px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; }
+
+    .page-hero {
+      padding: 48px 0 52px;
+    }
+    .page-kicker {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #5EEAD4;
+      margin-bottom: 10px;
+    }
+    .page-hero h1 {
+      font-family: var(--display);
+      font-size: clamp(32px, 4vw, 46px);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      color: #FFFFFF;
+      margin-bottom: 14px;
+    }
+    .page-hero p {
+      color: #CBD5E1;
+      font-size: 16.5px;
+      max-width: 60ch;
+    }
+
+    main { padding: 56px 0 12px; }
+    .section { margin-bottom: 56px; }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+    .section-head h2 {
+      font-family: var(--display);
+      font-size: clamp(24px, 3vw, 30px);
+      letter-spacing: -0.025em;
+    }
+    .section-note {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .setup-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+    .setup-card {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .step-badge {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--teal-aa);
+      background: #F0FDFA;
+      border: 1px solid #99F6E4;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+    .setup-card h3 {
+      font-family: var(--display);
+      font-size: 19px;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+    .setup-card ol {
+      margin: 0 0 12px 18px;
+      display: grid;
+      gap: 6px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .setup-card p {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .setup-card code {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: #F1F5F9;
+      color: var(--ink);
+      padding: 2px 5px;
+      border-radius: 5px;
+      word-break: break-all;
+    }
+    .card-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--rail);
+      color: #FFFFFF;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 13.5px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      transition: background 140ms ease;
+    }
+    .card-link:hover { background: #222C3F; }
+    .card-link.secondary {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--hairline);
+    }
+    .card-link.secondary:hover { background: #F1F5F9; }
+
+    .faq-list {
+      display: grid;
+      gap: 12px;
+    }
+    .faq-item {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color .15s ease;
+    }
+    .faq-item[open] { border-color: #94A3B8; }
+    .faq-item summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-weight: 600;
+      font-size: 15px;
+      color: var(--ink);
+    }
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-item summary::after {
+      content: "+";
+      font-family: var(--mono);
+      font-size: 18px;
+      line-height: 1;
+      color: var(--teal-aa);
+      flex-shrink: 0;
+    }
+    .faq-item[open] summary::after { content: "\2212"; }
+    .faq-body {
+      padding: 14px 20px 18px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.65;
+      border-top: 1px solid var(--hairline);
+    }
+    .faq-body ol {
+      margin: 8px 0 10px 18px;
+      display: grid;
+      gap: 4px;
+    }
+    .faq-body code {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      background: #F1F5F9;
+      color: var(--ink);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    .faq-body a { color: var(--teal-aa); text-decoration: underline; }
+
+    .support-strip {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      padding: 24px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .support-strip h3 {
+      font-family: var(--display);
+      font-size: 19px;
+      margin-bottom: 4px;
+    }
+    .support-strip p {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .site-footer {
+      margin-top: 56px;
+      background: var(--rail);
+      color: #CBD5E1;
+      border-top: 1px solid var(--rail-border);
+      padding: 52px 0 32px;
+    }
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr 1.35fr;
+      gap: 36px;
+      padding-bottom: 36px;
+      border-bottom: 1px solid var(--rail-border);
+    }
+    .footer-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: #FFFFFF;
+      text-decoration: none;
+      font-family: var(--display);
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+    .footer-desc {
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: #94A3B8;
+      max-width: 34ch;
+    }
+    .footer-col h4 {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94A3B8;
+      margin-bottom: 14px;
+    }
+    .footer-links {
+      list-style: none;
+      display: grid;
+      gap: 9px;
+      font-size: 14px;
+    }
+    .footer-links a {
+      color: #E2E8F0;
+      text-decoration: none;
+      transition: color .14s ease;
+    }
+    .footer-links a:hover { color: #5EEAD4; }
+    .footer-agency {
+      background: var(--rail-elev);
+      border: 1px solid var(--rail-border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .footer-agency h4 { color: #5EEAD4; margin-bottom: 8px; }
+    .footer-agency p {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #CBD5E1;
+      margin-bottom: 14px;
+    }
+    .footer-agency-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--teal);
+      color: #FFFFFF;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 13.5px;
+      padding: 9px 14px;
+      border-radius: 8px;
+      transition: background .14s ease, transform .14s ease;
+    }
+    .footer-agency-btn:hover { background: var(--teal-aa); transform: translateY(-1px); }
+    .footer-bottom {
+      padding-top: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12.5px;
+      color: #94A3B8;
+    }
+    .footer-bottom a { color: #5EEAD4; text-decoration: none; font-weight: 600; }
+    .footer-bottom a:hover { text-decoration: underline; }
+
+    @media (max-width: 920px) {
+      .setup-grid, .footer-grid { grid-template-columns: 1fr; }
+      .nav-right a.hide-sm { display: none; }
+    }
+    @media (max-width: 520px) {
+      .wrap { padding: 0 16px; }
+      .telemetry { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="calibration-strip" aria-hidden="true"></div>
+  <div class="stage">
+    <div class="wrap">
+      <nav class="nav">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 7L7 17"/><path d="M17 17H7V7"/>
+            </svg>
+          </span>
+          PortalDrop
+        </a>
+        <div class="nav-right">
+          <a class="hide-sm" href="/#real-apps">Live Apps</a>
+          <a class="hide-sm" href="/#capabilities">Capabilities</a>
+          <a class="hide-sm" href="/#downloads">Downloads</a>
+          <a class="active" href="/help.html">Setup &amp; FAQ</a>
+          <a href="/privacy.html">Privacy</a>
+          <span class="telemetry" aria-hidden="true">
+            <span class="dot" style="background:#0D9488"></span>
+            <span class="dot" style="background:#34D399"></span>
+            <span class="dot" style="background:#F59E0B"></span>
+            <span class="dot" style="background:#94A3B8"></span>
+          </span>
+        </div>
+      </nav>
+
+      <section class="page-hero">
+        <div class="page-kicker">Setup Guide &amp; FAQ</div>
+        <h1>Get PortalDrop running in 30 seconds.</h1>
+        <p>First-time install steps for macOS Gatekeeper and Windows SmartScreen, QR pairing instructions, SHA-256 verification, and answers to common privacy and compatibility questions.</p>
+      </section>
+    </div>
+  </div>
+
+  <main class="wrap">
+    <section class="section" id="setup">
+      <div class="section-head">
+        <h2>Quick-start installation</h2>
+        <span class="section-note">MACOS &middot; WINDOWS &middot; ANDROID</span>
+      </div>
+      <div class="setup-grid">
+        <div class="setup-card">
+          <div>
+            <span class="step-badge">MACOS 14+</span>
+            <h3>Install on Mac</h3>
+            <ol>
+              <li>Download <code>PortalDrop-macOS.dmg</code> and drag <strong>PortalDrop.app</strong> into <strong>Applications</strong>.</li>
+              <li>Open PortalDrop. If macOS shows <em>&ldquo;Apple could not verify PortalDrop&rdquo;</em>, click <strong>Done</strong>.</li>
+              <li>Go to <strong>System Settings &rarr; Privacy &amp; Security</strong>, scroll to Security, and click <strong>Open Anyway</strong>.</li>
+            </ol>
+            <p>Alternative Terminal command: <code>xattr -dr com.apple.quarantine /Applications/PortalDrop.app</code></p>
+          </div>
+          <a class="card-link" href="https://github.com/oobeau78/portaldrop/releases/latest/download/PortalDrop-macOS.dmg">Download Mac DMG (540 KB)</a>
+        </div>
+
+        <div class="setup-card">
+          <div>
+            <span class="step-badge">WINDOWS 10 / 11</span>
+            <h3>Install on Windows</h3>
+            <ol>
+              <li>Download <code>PortalDrop-Windows.exe</code> (standalone native Win32 app—no installer required).</li>
+              <li>If Windows Defender SmartScreen prompts on first run, click <strong>More info &rarr; Run anyway</strong>.</li>
+              <li>Your browser opens <code>http://127.0.0.1:47892</code> showing your pairing QR code.</li>
+            </ol>
+            <p>Keep the PortalDrop window open while working—screenshots paste straight into <strong>Ctrl+V</strong> and save to <code>Downloads\PortalDrop</code>.</p>
+          </div>
+          <a class="card-link" href="https://github.com/oobeau78/portaldrop/releases/latest/download/PortalDrop-Windows.exe">Download Windows EXE (5.9 MB)</a>
+        </div>
+
+        <div class="setup-card">
+          <div>
+            <span class="step-badge">ANDROID 15+</span>
+            <h3>Pair Your Phone</h3>
+            <ol>
+              <li>Open <strong>PortalDrop</strong> on your Android phone and tap <strong>+ Pair Computer</strong>.</li>
+              <li>Scan the QR code shown in your Mac menu bar or Windows browser window.</li>
+              <li>Enable <strong>Auto-Send Screenshots</strong> and (optionally) <strong>Auto-Send 2FA Codes</strong>.</li>
+            </ol>
+            <p>Your 256-bit AES-GCM encryption key is exchanged once via QR code and never leaves your devices.</p>
+          </div>
+          <a class="card-link secondary" href="https://github.com/oobeau78/portaldrop/releases/latest/download/SHA256SUMS.txt">Verify SHA-256 Checksums</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="section-head">
+        <h2>Frequently asked questions</h2>
+        <span class="section-note">INSTALL &middot; PRIVACY &middot; COMPATIBILITY</span>
+      </div>
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>Why does macOS say &ldquo;Apple could not verify PortalDrop is free of malware&rdquo;?</summary>
+          <div class="faq-body">
+            <p>macOS Gatekeeper shows this prompt for any early-access app downloaded outside the Mac App Store before Apple Developer ID notarization is added. To open PortalDrop once (after which it launches normally every time):</p>
+            <ol>
+              <li>Click <strong>Done</strong> on the popup (not <em>Move to Trash</em>).</li>
+              <li>Open <strong>System Settings &rarr; Privacy &amp; Security</strong>.</li>
+              <li>Scroll down to the <strong>Security</strong> section where it says <em>&ldquo;PortalDrop was blocked to protect your Mac.&rdquo;</em></li>
+              <li>Click <strong>Open Anyway</strong> and confirm with Touch ID or your Mac password.</li>
+            </ol>
+            <p>You can also inspect the source and verify every release hash in <a href="https://github.com/oobeau78/portaldrop/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>Why does Windows SmartScreen prompt on first launch?</summary>
+          <div class="faq-body">
+            <p>Windows Defender SmartScreen flags newly released standalone <code>.exe</code> apps until they build Microsoft reputation or carry an Authenticode certificate. Click <strong>More info &rarr; Run anyway</strong> to launch PortalDrop. The Windows companion uses native Win32 APIs (zero PowerShell scripts) and every release is published openly on <a href="https://github.com/oobeau78/portaldrop/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>Do my phone and computer need to be on the same Wi-Fi network?</summary>
+          <div class="faq-body">
+            <p>No. When your Android phone and Mac or Windows PC are on the same local Wi-Fi, PortalDrop transfers directly over your LAN in under a second. If you are on cellular data, airport Wi-Fi, or a segmented office network, PortalDrop automatically switches to the end-to-end encrypted cloud relay.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>Can anyone—including PortalDrop—see my screenshots, photos, or 2FA codes?</summary>
+          <div class="faq-body">
+            <p>No. Your 256-bit encryption key is generated locally on your computer and transferred once via the pairing QR code—it never touches our servers. Every handoff is encrypted with AES-256-GCM before leaving your phone and deleted from the relay immediately upon delivery. See our <a href="/privacy.html">Privacy Policy</a> for full details.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>Does 2FA code handoff read or transmit my text messages?</summary>
+          <div class="faq-body">
+            <p>2FA handoff is completely opt-in. When enabled, Android extracts only the 4–8 digit verification code on-device and sends those digits to your computer clipboard. Full SMS messages and notification bodies are never transmitted or stored.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>Can I pair multiple computers, like a Work Mac and a Home Windows PC?</summary>
+          <div class="faq-body">
+            <p>Yes. Each computer gets its own isolated encryption key and inbox, and you can switch active targets in one tap inside the Android app. The free tier covers 1 computer on local Wi-Fi; a single one-time Pro unlock enables unlimited paired computers and automatic cellular E2EE relay—no subscriptions.</p>
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>Where do received screenshots and Quick-Snap photos get saved?</summary>
+          <div class="faq-body">
+            <p>Every incoming screenshot or Quick-Snap photo is copied straight to your desktop clipboard so you can hit <strong>Cmd+V</strong> (Mac) or <strong>Ctrl+V</strong> (Windows) immediately. Copies are also saved locally (<code>Downloads\PortalDrop</code> on Windows and in your PortalDrop history on Mac), while temporary Quick-Snap captures are cleared from your phone so they never clutter your photo gallery.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <div class="support-strip">
+      <div>
+        <h3>Still need help getting set up?</h3>
+        <p>Email Beau directly at <strong>beau@portaloneagency.com</strong> and we&rsquo;ll help you get paired fast.</p>
+      </div>
+      <a class="card-link" href="mailto:beau@portaloneagency.com?subject=PortalDrop%20Setup%20Help">Contact Support &rarr;</a>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a class="footer-brand" href="/">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 7L7 17"/><path d="M17 17H7V7"/>
+              </svg>
+            </span>
+            PortalDrop
+          </a>
+          <p class="footer-desc">Zero-tap Android to Mac &amp; Windows handoff for screenshots, 2FA codes, Quick-Snap photos, and clipboard links—end-to-end encrypted by default.</p>
+        </div>
+
+        <div class="footer-col">
+          <h4>Product</h4>
+          <ul class="footer-links">
+            <li><a href="/#real-apps">Live Apps</a></li>
+            <li><a href="/#capabilities">Capabilities</a></li>
+            <li><a href="https://github.com/oobeau78/portaldrop/releases/latest/download/PortalDrop-macOS.dmg">Download for Mac</a></li>
+            <li><a href="https://github.com/oobeau78/portaldrop/releases/latest/download/PortalDrop-Windows.exe">Download for Windows</a></li>
+            <li><a href="/help.html">Setup &amp; FAQ</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Trust &amp; Support</h4>
+          <ul class="footer-links">
+            <li><a href="/privacy.html">Privacy Policy</a></li>
+            <li><a href="https://github.com/oobeau78/portaldrop/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a></li>
+            <li><a href="https://github.com/oobeau78/portaldrop/releases/latest/download/SHA256SUMS.txt">SHA-256 Checksums</a></li>
+            <li><a href="mailto:beau@portaloneagency.com">beau@portaloneagency.com</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-agency">
+          <h4>Need a Website?</h4>
+          <p>PortalDrop is built by <strong>Portal One Agency</strong>. We design and launch fast, custom websites for local businesses, churches, and founders.</p>
+          <a class="footer-agency-btn" href="https://portaloneagency.com" target="_blank" rel="noopener noreferrer">Need a Website? &rarr;</a>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>&copy; 2026 Portal One Agency &middot; PortalDrop</span>
+        <span>Built for Android, macOS &amp; Windows &middot; <a href="https://portaloneagency.com" target="_blank" rel="noopener noreferrer">portaloneagency.com</a></span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

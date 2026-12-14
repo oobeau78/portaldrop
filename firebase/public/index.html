@@ -817,68 +817,27 @@
     .footer-bottom a { color: #5EEAD4; text-decoration: none; font-weight: 600; }
     .footer-bottom a:hover { text-decoration: underline; }
 
-    .faq-list {
-      display: grid;
-      gap: 12px;
-    }
-    .faq-item {
+    .install-tip {
+      margin-top: 16px;
       background: var(--surface);
       border: 1px solid var(--hairline);
       border-radius: 12px;
-      overflow: hidden;
-      transition: border-color .15s ease;
-    }
-    .faq-item[open] {
-      border-color: #94A3B8;
-    }
-    .faq-item summary {
-      list-style: none;
-      cursor: pointer;
-      padding: 18px 20px;
+      padding: 14px 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      font-weight: 600;
-      font-size: 15px;
-      color: var(--ink);
-    }
-    .faq-item summary::-webkit-details-marker { display: none; }
-    .faq-item summary::after {
-      content: "+";
-      font-family: var(--mono);
-      font-size: 18px;
-      line-height: 1;
-      color: var(--teal-aa);
-      flex-shrink: 0;
-    }
-    .faq-item[open] summary::after {
-      content: "\2212";
-    }
-    .faq-body {
-      padding: 14px 20px 18px;
-      color: var(--muted);
+      gap: 14px;
+      flex-wrap: wrap;
       font-size: 14px;
-      line-height: 1.65;
-      border-top: 1px solid var(--hairline);
+      color: var(--muted);
     }
-    .faq-body ol {
-      margin: 8px 0 10px 18px;
-      display: grid;
-      gap: 4px;
-    }
-    .faq-body code {
-      font-family: var(--mono);
-      font-size: 12.5px;
-      background: #F1F5F9;
-      color: var(--ink);
-      padding: 2px 6px;
-      border-radius: 5px;
-    }
-    .faq-body a {
+    .install-tip a {
       color: var(--teal-aa);
-      text-decoration: underline;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
     }
+    .install-tip a:hover { text-decoration: underline; }
 
     @media (max-width: 920px) {
       .hero, .proof-stage, .compare, .platforms, .cipher-strip, .footer-grid { grid-template-columns: 1fr; }
@@ -923,7 +882,7 @@
           <a class="hide-sm" href="#real-apps">Live Apps</a>
           <a class="hide-sm" href="#capabilities">Capabilities</a>
           <a class="hide-sm" href="#downloads">Downloads</a>
-          <a class="hide-sm" href="#faq">FAQ</a>
+          <a class="hide-sm" href="/help.html">Setup &amp; FAQ</a>
           <a href="/privacy.html">Privacy</a>
           <span class="telemetry" aria-hidden="true">
             <span class="dot" style="background:#0D9488"></span>
@@ -1162,6 +1121,10 @@
           <a class="plat-btn outline" href="mailto:beau@portaloneagency.com?subject=PortalDrop%20Android%20Early%20Access">Request Play Store Beta</a>
         </div>
       </div>
+      <div class="install-tip">
+        <span><strong>First-time Mac or Windows install?</strong> See the 30-second walkthrough for macOS Gatekeeper, Windows SmartScreen, and QR pairing.</span>
+        <a href="/help.html">Open Setup Guide &amp; FAQ &rarr;</a>
+      </div>
       <aside class="agency-promo" aria-label="Portal One Agency">
         <div class="agency-left">
           <a class="agency-thumb" href="https://portaloneagency.com" target="_blank" rel="noopener noreferrer">
@@ -1174,70 +1137,6 @@
         </div>
         <a class="agency-cta" href="https://portaloneagency.com" target="_blank" rel="noopener noreferrer">Visit PortalOneAgency.com &rarr;</a>
       </aside>
-    </section>
-
-    <section class="section" id="faq">
-      <div class="section-head">
-        <h2>Frequently asked questions</h2>
-        <span class="section-note">INSTALL &middot; PRIVACY &middot; COMPATIBILITY</span>
-      </div>
-      <div class="faq-list">
-        <details class="faq-item" open>
-          <summary>Why does macOS say &ldquo;Apple could not verify PortalDrop is free of malware&rdquo;?</summary>
-          <div class="faq-body">
-            <p>macOS Gatekeeper shows this prompt for any early-access app downloaded outside the Mac App Store before Apple Developer ID notarization is added. To open PortalDrop once (after which it launches normally every time):</p>
-            <ol>
-              <li>Click <strong>Done</strong> on the popup (not <em>Move to Trash</em>).</li>
-              <li>Open <strong>System Settings &rarr; Privacy &amp; Security</strong>.</li>
-              <li>Scroll down to the <strong>Security</strong> section where it says <em>&ldquo;PortalDrop was blocked to protect your Mac.&rdquo;</em></li>
-              <li>Click <strong>Open Anyway</strong> and confirm with Touch ID or your Mac password.</li>
-            </ol>
-            <p>Power users can also drag <code>PortalDrop.app</code> to <code>/Applications</code> and run <code>xattr -dr com.apple.quarantine /Applications/PortalDrop.app</code>. You can verify every release hash in <a href="https://github.com/oobeau78/portaldrop/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Why does Windows SmartScreen prompt on first launch?</summary>
-          <div class="faq-body">
-            <p>Windows Defender SmartScreen flags newly released standalone <code>.exe</code> apps until they build Microsoft reputation or carry an Authenticode certificate. Click <strong>More info &rarr; Run anyway</strong> to launch PortalDrop. The Windows companion is built with native Win32 APIs (no PowerShell scripts) and you can inspect or verify the build on <a href="https://github.com/oobeau78/portaldrop/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a>.</p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Do my phone and computer need to be on the same Wi-Fi network?</summary>
-          <div class="faq-body">
-            <p>No. When your Android phone and Mac or Windows PC are on the same local Wi-Fi, PortalDrop transfers directly over your LAN in under a second. If you are on cellular data, airport Wi-Fi, or a segmented office network, PortalDrop automatically switches to the end-to-end encrypted cloud relay.</p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Can anyone—including PortalDrop—see my screenshots, photos, or 2FA codes?</summary>
-          <div class="faq-body">
-            <p>No. Your 256-bit encryption key is generated locally on your computer and transferred once via the pairing QR code—it never touches our servers. Every handoff is encrypted with AES-256-GCM before leaving your phone and deleted from the relay immediately upon delivery. See our <a href="/privacy.html">Privacy Policy</a> for full details.</p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Does 2FA code handoff read or transmit my text messages?</summary>
-          <div class="faq-body">
-            <p>2FA handoff is completely opt-in. When enabled, Android extracts only the 4–8 digit verification code on-device and sends those digits to your computer clipboard. Full SMS messages and notification bodies are never transmitted or stored.</p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Can I pair multiple computers, like a Work Mac and a Home Windows PC?</summary>
-          <div class="faq-body">
-            <p>Yes. Each computer gets its own isolated encryption key and inbox, and you can switch active targets in one tap inside the Android app. The free tier covers 1 computer on local Wi-Fi; a single one-time Pro unlock enables unlimited paired computers and automatic cellular E2EE relay—no subscriptions.</p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Where do received screenshots and Quick-Snap photos get saved?</summary>
-          <div class="faq-body">
-            <p>Every incoming screenshot or Quick-Snap photo is copied straight to your desktop clipboard so you can hit <strong>Cmd+V</strong> (Mac) or <strong>Ctrl+V</strong> (Windows) immediately. Copies are also saved locally (<code>Downloads\PortalDrop</code> on Windows and in your PortalDrop history on Mac), while temporary Quick-Snap captures are cleared from your phone so they never clutter your photo gallery.</p>
-          </div>
-        </details>
-      </div>
     </section>
   </main>
 
@@ -1263,7 +1162,7 @@
             <li><a href="#capabilities">Capabilities</a></li>
             <li><a href="https://github.com/oobeau78/portaldrop/releases/latest/download/PortalDrop-macOS.dmg">Download for Mac</a></li>
             <li><a href="https://github.com/oobeau78/portaldrop/releases/latest/download/PortalDrop-Windows.exe">Download for Windows</a></li>
-            <li><a href="#faq">FAQ</a></li>
+            <li><a href="/help.html">Setup &amp; FAQ</a></li>
           </ul>
         </div>
 
