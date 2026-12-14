@@ -33,12 +33,15 @@ jobs:
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
 
       - name: Import Apple Developer ID certificate
-        if: ${{ secrets.APPLE_CERT_P12_BASE64 != '' }}
         env:
           APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
           APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
           KEYCHAIN_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
         run: |
+          if [[ -z "$APPLE_CERT_P12_BASE64" ]]; then
+            echo "No APPLE_CERT_P12_BASE64 secret configured; skipping Developer ID import."
+            exit 0
+          fi
           KEYCHAIN_PATH="$RUNNER_TEMP/portaldrop-signing.keychain-db"
           CERT_PATH="$RUNNER_TEMP/developer-id.p12"
 
@@ -101,8 +104,22 @@ jobs:
           $env:CGO_ENABLED = "0"
           go build -trimpath -ldflags="-s -w" -o dist/PortalDrop.exe .
 
+      - name: Check Windows signing credentials
+        id: signing
+        shell: pwsh
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+        run: |
+          if ($env:AZURE_TENANT_ID -and $env:AZURE_SIGNING_ENDPOINT) {
+            "enabled=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            Write-Host "No Azure Trusted Signing secrets configured; skipping Authenticode signing."
+            "enabled=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
       - name: Sign PortalDrop.exe with Azure Trusted Signing
-        if: ${{ secrets.AZURE_TENANT_ID != '' && secrets.AZURE_SIGNING_ENDPOINT != '' }}
+        if: steps.signing.outputs.enabled == 'true'
         uses: azure/trusted-signing-action@v0.5.6
         with:
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -118,7 +135,7 @@ jobs:
           timestamp-digest: SHA256
 
       - name: Verify Authenticode signature (when signed)
-        if: ${{ secrets.AZURE_TENANT_ID != '' && secrets.AZURE_SIGNING_ENDPOINT != '' }}
+        if: steps.signing.outputs.enabled == 'true'
         shell: pwsh
         run: |
           $sig = Get-AuthenticodeSignature "windows/dist/PortalDrop.exe"
