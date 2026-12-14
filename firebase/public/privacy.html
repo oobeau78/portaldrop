@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PortalDrop — Privacy Policy</title>
+  <style>
+    :root {
+      --bg: #F6F7F9;
+      --surface: #FFFFFF;
+      --rail: #141923;
+      --ink: #141923;
+      --muted: #3B4756;
+      --border: #E2E7EE;
+      --accent: #0F766E;
+      --emerald: #059669;
+      --amber: #D97706;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+    }
+    header {
+      background: var(--rail);
+      color: #F8FAFC;
+      padding: 28px 24px;
+    }
+    .header-inner {
+      max-width: 740px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .brand {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #94A3B8;
+      margin-top: 2px;
+    }
+    .telemetry {
+      display: flex;
+      gap: 6px;
+      background: rgba(255,255,255,0.08);
+      padding: 6px 10px;
+      border-radius: 99px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
+    main {
+      max-width: 740px;
+      margin: 32px auto 64px;
+      padding: 0 20px;
+    }
+    article {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 36px 32px;
+    }
+    h1 { font-size: 28px; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .meta {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 28px;
+    }
+    h2 {
+      font-size: 17px;
+      margin-top: 28px;
+      margin-bottom: 8px;
+      color: var(--ink);
+    }
+    p, li { color: #334155; font-size: 15px; }
+    ul { margin: 8px 0 0 20px; }
+    li { margin-bottom: 6px; }
+    .callout {
+      background: #F0FDFA;
+      border: 1px solid #99F6E4;
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin: 20px 0;
+      font-size: 14px;
+      color: #115E59;
+    }
+    a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    a:hover { text-decoration: underline; }
+    footer {
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 28px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div>
+        <div class="brand">PortalDrop</div>
+        <div class="subtitle">Published by Portal One Agency</div>
+      </div>
+      <div class="telemetry" aria-hidden="true">
+        <span class="dot" style="background:#0D9488"></span>
+        <span class="dot" style="background:#059669"></span>
+        <span class="dot" style="background:#D97706"></span>
+        <span class="dot" style="background:#94A3B8"></span>
+      </div>
+    </div>
+  </header>
+  <main>
+    <article>
+      <h1>Privacy Policy</h1>
+      <div class="meta">Effective Date: December 4, 2026 &middot; Package: com.portaloneagency.portaldrop</div>
+
+      <div class="callout">
+        <strong>Zero-Knowledge by Design:</strong> Every screenshot, photo, link, text snippet, and 2FA code transferred by PortalDrop is encrypted on your device with <strong>AES-256-GCM</strong> using a private key shared only between your paired devices via QR code. Portal One Agency cannot read your content.
+      </div>
+
+      <h2>1. How PortalDrop Handles Your Data</h2>
+      <ul>
+        <li><strong>Local Wi-Fi First:</strong> When your Android phone and paired Mac are on the same Wi-Fi network, transfers occur directly over your local network without touching any cloud server.</li>
+        <li><strong>Ephemeral Encrypted Cloud Relay:</strong> When devices are on different networks (such as cellular or remote Wi-Fi), encrypted payloads are temporarily relayed via Firebase Realtime Database and deleted immediately upon receipt (or swept automatically after 10 minutes if undelivered).</li>
+        <li><strong>Local Cache:</strong> Temporary screenshot previews on your Mac are stored locally in your user cache folder and automatically deleted after 24 hours.</li>
+      </ul>
+
+      <h2>2. Optional Permissions &amp; Why We Request Them</h2>
+      <ul>
+        <li><strong>Photos / Media (<code>READ_MEDIA_IMAGES</code>):</strong> Used only when you enable <em>Auto-Send Screenshots</em>, solely to detect newly captured screenshots and transfer them to your paired Mac.</li>
+        <li><strong>Notification Access (<code>BIND_NOTIFICATION_LISTENER_SERVICE</code>):</strong> Strictly opt-in. Used only when you enable <em>Auto-Send 2FA Codes</em> to detect verification codes (4–8 digits) in incoming notifications and transmit <em>only the numeric code</em> to your paired Mac. Full notification bodies are never stored or transmitted.</li>
+        <li><strong>Camera (<code>CAMERA</code>):</strong> Used only when you scan a Mac pairing QR code or tap <em>Quick-Snap Photo</em>. Quick-Snap photos are sent directly to your Mac and deleted from temporary app cache.</li>
+        <li><strong>Notifications (<code>POST_NOTIFICATIONS</code>):</strong> Used to display links or text sent from your paired Mac to your Android device.</li>
+      </ul>
+
+      <h2>3. Data We Do Not Collect</h2>
+      <p>PortalDrop does not collect personal profiles, advertising IDs, location history, contacts, browsing history, or analytics tracking your transferred files. Anonymous authentication tokens are used solely to enforce database access control between your paired devices.</p>
+
+      <h2>4. Deleting Your Data</h2>
+      <p>Unpairing a Mac inside PortalDrop permanently removes the local pairing key from your device. Any undelivered encrypted relay messages expire automatically within 10 minutes.</p>
+
+      <h2>5. Contact</h2>
+      <p>Questions about privacy or security? Contact Portal One Agency at <a href="mailto:beau@portaloneagency.com">beau@portaloneagency.com</a>.</p>
+    </article>
+    <footer>&copy; 2026 Portal One Agency &middot; portaloneagency.com</footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,1 @@
+-keep class com.portaloneagency.portaldrop.core.** { *; }

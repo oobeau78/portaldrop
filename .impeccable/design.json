@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "world": "Studio Light-Table",
+  "seedReference": "seed:9fa366615e835ce1",
+  "platform": "adaptive",
+  "tokens": {
+    "colors": {
+      "obsidianRail": "#141923",
+      "obsidianCard": "#212836",
+      "matLight": "#F6F7F9",
+      "matDark": "#111318",
+      "surfaceLight": "#FFFFFF",
+      "surfaceDark": "#1B1F28",
+      "studioTeal": "#0D9488",
+      "studioTealText": "#0F766E",
+      "localEmerald": "#059669",
+      "localEmeraldBright": "#34D399",
+      "relayAmber": "#D97706",
+      "relayAmberBright": "#F59E0B",
+      "slateMuted": "#64748B",
+      "slateOnDark": "#94A3B8",
+      "hairlineLight": "#E2E7EE",
+      "hairlineDark": "#2D3646"
+    },
+    "radii": {
+      "card": "12px",
+      "control": "10px",
+      "thumbnail": "6px",
+      "telemetryPill": "9999px"
+    }
+  }
+}

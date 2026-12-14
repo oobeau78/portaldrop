@@ -1,0 +1,32 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "pairs": {
+      "$pairId": {
+        "members": {
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid",
+            ".write": "auth != null && auth.uid == $uid && (!data.exists() || data.val() == true)"
+          }
+        },
+        "inbox": {
+          "mac": {
+            ".read": "auth != null && root.child('pairs').child($pairId).child('members').child(auth.uid).exists()",
+            "$msgId": {
+              ".write": "auth != null && root.child('pairs').child($pairId).child('members').child(auth.uid).exists()",
+              ".validate": "!newData.exists() || (newData.hasChildren(['id', 'kind', 'senderId', 'createdAtMs', 'nonceB64', 'ciphertextB64']) && newData.child('ciphertextB64').isString() && newData.child('ciphertextB64').val().length <= 8388608)"
+            }
+          },
+          "android": {
+            ".read": "auth != null && root.child('pairs').child($pairId).child('members').child(auth.uid).exists()",
+            "$msgId": {
+              ".write": "auth != null && root.child('pairs').child($pairId).child('members').child(auth.uid).exists()",
+              ".validate": "!newData.exists() || (newData.hasChildren(['id', 'kind', 'senderId', 'createdAtMs', 'nonceB64', 'ciphertextB64']) && newData.child('ciphertextB64').isString() && newData.child('ciphertextB64').val().length <= 8388608)"
+            }
+          }
+        }
+      }
+    }
+  }
+}

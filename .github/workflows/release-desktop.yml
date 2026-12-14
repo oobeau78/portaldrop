@@ -1,0 +1,194 @@
+name: Release Desktop Companions (macOS & Windows)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 1.0.1)"
+        required: true
+        default: "1.0.1"
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: Build, Sign & Notarize macOS (.dmg)
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: meta
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            VER="${{ github.event.inputs.version }}"
+          else
+            VER="${GITHUB_REF_NAME#v}"
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Import Apple Developer ID certificate
+        if: ${{ secrets.APPLE_CERT_P12_BASE64 != '' }}
+        env:
+          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+        run: |
+          KEYCHAIN_PATH="$RUNNER_TEMP/portaldrop-signing.keychain-db"
+          CERT_PATH="$RUNNER_TEMP/developer-id.p12"
+
+          echo "$APPLE_CERT_P12_BASE64" | base64 --decode > "$CERT_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$APPLE_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          rm -f "$CERT_PATH"
+
+      - name: Build & sign universal macOS app + DMG
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          APPLE_NOTARY_APPLE_ID: ${{ secrets.APPLE_NOTARY_APPLE_ID }}
+          APPLE_NOTARY_TEAM_ID: ${{ secrets.APPLE_NOTARY_TEAM_ID }}
+          APPLE_NOTARY_APP_PASSWORD: ${{ secrets.APPLE_NOTARY_APP_PASSWORD }}
+        run: |
+          chmod +x macos/scripts/build-app.sh macos/scripts/build-dmg.sh
+          ./macos/scripts/build-app.sh
+          OUT_DMG="dist/PortalDrop-macOS.dmg" ./macos/scripts/build-dmg.sh
+
+      - name: Upload macOS release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-release
+          path: macos/dist/PortalDrop-macOS.dmg
+
+  build-windows:
+    name: Build & Sign Windows (.exe & .zip)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+
+      - name: Run Windows unit tests
+        working-directory: windows
+        run: go test -v ./...
+
+      - name: Embed Windows PE metadata & manifest (.syso)
+        working-directory: windows
+        run: |
+          go install github.com/tc-hib/go-winres@latest
+          go-winres make --in winres/winres.json --out rsrc
+
+      - name: Build PortalDrop.exe
+        working-directory: windows
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $env:GOOS = "windows"
+          $env:GOARCH = "amd64"
+          $env:CGO_ENABLED = "0"
+          go build -trimpath -ldflags="-s -w" -o dist/PortalDrop.exe .
+
+      - name: Sign PortalDrop.exe with Azure Trusted Signing
+        if: ${{ secrets.AZURE_TENANT_ID != '' && secrets.AZURE_SIGNING_ENDPOINT != '' }}
+        uses: azure/trusted-signing-action@v0.5.6
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_CERT_PROFILE }}
+          files-folder: windows/dist
+          files-folder-filter: PortalDrop.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Verify Authenticode signature (when signed)
+        if: ${{ secrets.AZURE_TENANT_ID != '' && secrets.AZURE_SIGNING_ENDPOINT != '' }}
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature "windows/dist/PortalDrop.exe"
+          if ($sig.Status -ne "Valid") {
+            Write-Error "Invalid signature status: $($sig.Status)"
+            exit 1
+          }
+          Write-Host "Verified signature: $($sig.SignerCertificate.Subject)"
+
+      - name: Package Windows release artifacts
+        working-directory: windows/dist
+        shell: pwsh
+        run: |
+          @"
+          PortalDrop for Windows
+          by Portal One Agency
+
+          1. Run PortalDrop.exe
+          2. Your browser will open http://127.0.0.1:47892 with your pairing QR code.
+          3. Open PortalDrop on Android -> "+ Pair Computer" -> scan the QR code.
+          4. Keep the PortalDrop window open while working:
+             - Screenshots & photos paste straight into Ctrl+V and save to Downloads\PortalDrop.
+             - 2FA codes & links copy straight to your clipboard.
+          "@ | Set-Content -Path README.txt -Encoding UTF8
+
+          Copy-Item PortalDrop.exe PortalDrop-Windows.exe
+          Compress-Archive -Path PortalDrop.exe, README.txt -DestinationPath PortalDrop-Windows.zip -Force
+
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: |
+            windows/dist/PortalDrop-Windows.exe
+            windows/dist/PortalDrop-Windows.zip
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-assets
+        run: |
+          sha256sum PortalDrop-macOS.dmg PortalDrop-Windows.exe PortalDrop-Windows.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Determine tag
+        id: tag
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "name=v${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: PortalDrop Desktop ${{ steps.tag.outputs.name }}
+          generate_release_notes: true
+          files: |
+            release-assets/PortalDrop-macOS.dmg
+            release-assets/PortalDrop-Windows.exe
+            release-assets/PortalDrop-Windows.zip
+            release-assets/SHA256SUMS.txt

@@ -1,0 +1,39 @@
+{
+  "protocolVersion": 1,
+  "bonjourServiceType": "_portaldrop._tcp.",
+  "localHttpPath": "/handoff",
+  "rtdbPaths": {
+    "member": "pairs/{pairId}/members/{uid}",
+    "macInbox": "pairs/{pairId}/inbox/mac/{msgId}",
+    "androidInbox": "pairs/{pairId}/inbox/android/{msgId}"
+  },
+  "qrPairingSchema": {
+    "protocolVersion": 1,
+    "pairId": "uuid-v4-string",
+    "macId": "uuid-v4-string",
+    "macName": "Home Mac",
+    "pairingKeyB64": "base64-32-bytes",
+    "rtdbUrl": "https://portaldrop-relay-default-rtdb.firebaseio.com",
+    "firebaseApiKey": "web-api-key"
+  },
+  "wireEnvelopeSchema": {
+    "protocolVersion": 1,
+    "id": "uuid-v4-string",
+    "kind": "screenshot | photo | link | text | otp | ping | pong",
+    "senderId": "device-uuid",
+    "createdAtMs": 1796418890000,
+    "nonceB64": "base64-12-bytes",
+    "ciphertextB64": "base64-ciphertext-plus-16-byte-gcm-tag",
+    "mimeType": "optional-string",
+    "filename": "optional-string"
+  },
+  "testVectors": [
+    {
+      "name": "otp-482910",
+      "keyB64": "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=",
+      "nonceB64": "AQIDBAUGBwgJCgsM",
+      "plaintextUtf8": "482910",
+      "ciphertextB64": "gcIUdXxD4LL5eObS4lQGqBC9wmGzpg=="
+    }
+  ]
+}

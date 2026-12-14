@@ -1,0 +1,66 @@
+import AppKit
+import SwiftUI
+import PortalDropCore
+
+@main
+@MainActor
+final class PortalDropMain: NSObject, NSApplicationDelegate {
+    private static var retainedDelegate: PortalDropMain?
+    private var statusItem: NSStatusItem!
+    private var popover: NSPopover!
+    private var coordinator: HandoffCoordinator!
+    private var hudController: CornerHUDController!
+
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = PortalDropMain()
+        retainedDelegate = delegate
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        app.run()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        coordinator = HandoffCoordinator()
+        hudController = CornerHUDController()
+
+        coordinator.onItemArrived = { [weak self] item in
+            guard let self else { return }
+            self.hudController.show(item: item, duration: self.coordinator.hudDurationSeconds)
+        }
+
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = statusItem.button {
+            if let img = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: "PortalDrop") {
+                img.isTemplate = true
+                button.image = img
+            } else {
+                button.title = "PD"
+            }
+            button.toolTip = "PortalDrop"
+            button.action = #selector(togglePopover)
+            button.target = self
+        }
+
+        let pop = NSPopover()
+        pop.behavior = .transient
+        pop.contentSize = NSSize(width: 340, height: 480)
+        pop.contentViewController = NSHostingController(rootView: MenuBarPopoverView(coordinator: coordinator))
+        self.popover = pop
+
+        // Open popover automatically on launch so the user immediately sees PortalDrop
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            self?.togglePopover()
+        }
+    }
+
+    @objc private func togglePopover() {
+        guard let button = statusItem.button else { return }
+        if popover.isShown {
+            popover.performClose(nil)
+        } else {
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            popover.contentViewController?.view.window?.makeKey()
+        }
+    }
+}
