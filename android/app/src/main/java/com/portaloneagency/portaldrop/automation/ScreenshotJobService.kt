@@ -104,7 +104,8 @@ class ScreenshotJobService : JobService() {
             discovery.start()
             try {
                 discovery.waitForAnyMatch(macs.map { it.pairHash }.toSet(), maxWaitMs = 2500L)
-                val sender = HandoffSender(store.deviceId(), DefaultTransportAdapter(discovery))
+                val relay = com.portaloneagency.portaldrop.transport.FirebaseRelayClient(store)
+                val sender = HandoffSender(store.deviceId(), DefaultTransportAdapter(discovery, relay))
                 val targets = sender.resolveTargets(macs, store.targetMode, store.selectedPairId)
 
                 for ((uri, candidate) in toSend) {

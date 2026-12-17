@@ -1,8 +1,10 @@
 package com.portaloneagency.portaldrop.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,9 +28,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.HorizontalDivider
@@ -73,6 +76,7 @@ fun HomeScreen(
     snackbarHostState: SnackbarHostState,
     onSelectAuto: () -> Unit,
     onSelectMac: (PairedMac) -> Unit,
+    onRequestUnpairMac: (PairedMac) -> Unit,
     onPairMac: () -> Unit,
     onQuickSnap: () -> Unit,
     onSendClipboard: () -> Unit,
@@ -151,7 +155,7 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Multi-Mac Target Strip (Home Mac / Work Mac / + Pair)
+                // Multi-Computer Target Strip (Home Mac / Work PC / + Pair)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -168,14 +172,15 @@ fun HomeScreen(
                         )
                     }
                     macs.forEach { mac ->
-                        val isLocal = localHashes.contains(mac.pairHash)
+                        val isLocal = localHashes.contains(mac.pairHash) || !mac.localHost.isNullOrBlank()
                         val selected = (targetMode == TargetMode.SPECIFIC && selectedPairId == mac.pairId) ||
                             (macs.size == 1 && targetMode == TargetMode.AUTO_LOCAL)
                         MacPill(
-                            label = if (isLocal) "${mac.macName} · Wi-Fi" else mac.macName,
+                            label = if (localHashes.contains(mac.pairHash)) "${mac.macName} · Wi-Fi" else mac.macName,
                             isSelected = selected,
                             dotColor = if (isLocal) StudioColors.LocalEmeraldBright else StudioColors.RelayAmberBright,
-                            onClick = { onSelectMac(mac) }
+                            onClick = { onSelectMac(mac) },
+                            onUnpairClick = { onRequestUnpairMac(mac) }
                         )
                     }
                     Surface(
@@ -190,8 +195,8 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = "Pair Mac", tint = Color.White, modifier = Modifier.size(16.dp))
-                            Text("Pair Mac", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Icon(Icons.Default.Add, contentDescription = "Pair Computer", tint = Color.White, modifier = Modifier.size(16.dp))
+                            Text("Pair Computer", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -217,10 +222,10 @@ fun HomeScreen(
                             .clickable(onClick = onQuickSnap)
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
-                            Icon(Icons.Default.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.height(6.dp))
                             Text("Quick-Snap Photo", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Direct to Mac clipboard", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+                            Text("Direct to desktop clipboard", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
                         }
                     }
 
@@ -283,7 +288,7 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = if (macs.isEmpty()) "No Mac paired" else "${macs.size} Mac${if (macs.size > 1) "s" else ""}",
+                        text = if (macs.isEmpty()) "No computer paired" else "${macs.size} paired",
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -303,16 +308,16 @@ fun HomeScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = if (macs.isEmpty()) "Pair your Mac to start" else "Ready for your next screenshot",
+                                text = if (macs.isEmpty()) "Pair your Mac or PC to start" else "Ready for your next screenshot",
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = if (macs.isEmpty())
-                                    "Tap + Pair Mac above and scan the QR code in your Mac menu bar."
+                                    "Tap + Pair Computer above and scan the QR code on your Mac or Windows PC."
                                 else
-                                    "Take a screenshot anywhere on your phone—it lands straight on Cmd+V.",
+                                    "Take a screenshot anywhere on your phone—it lands straight on Cmd+V / Ctrl+V.",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -352,22 +357,27 @@ private fun ChannelTelemetryBar(hasLocal: Boolean) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MacPill(
     label: String,
     isSelected: Boolean,
     dotColor: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onUnpairClick: (() -> Unit)? = null
 ) {
     Surface(
         color = if (isSelected) StudioColors.StudioTeal else StudioColors.ObsidianCard,
         shape = RoundedCornerShape(10.dp),
         modifier = Modifier
             .height(38.dp)
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onUnpairClick
+            )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(start = 12.dp, end = if (onUnpairClick != null && isSelected) 8.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -378,6 +388,23 @@ private fun MacPill(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
             )
+            if (onUnpairClick != null && isSelected) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .clickable(onClick = onUnpairClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Unpair $label",
+                        tint = Color.White,
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+            }
         }
     }
 }

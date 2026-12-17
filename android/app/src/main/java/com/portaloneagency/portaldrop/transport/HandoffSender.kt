@@ -30,18 +30,21 @@ class DefaultTransportAdapter(
     private val discovery: LocalMacDiscovery,
     private val relayClient: FirebaseRelayClient = FirebaseRelayClient()
 ) : TransportAdapter {
-    private val localClient = OkHttpClient.Builder()
-        .connectTimeout(1500, TimeUnit.MILLISECONDS)
-        .readTimeout(4, TimeUnit.SECONDS)
-        .writeTimeout(6, TimeUnit.SECONDS)
-        .build()
+    companion object {
+        private val localClient = OkHttpClient.Builder()
+            .connectTimeout(1500, TimeUnit.MILLISECONDS)
+            .readTimeout(4, TimeUnit.SECONDS)
+            .writeTimeout(6, TimeUnit.SECONDS)
+            .build()
+    }
+
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     override fun localEndpointFor(pairHash: String): LocalEndpoint? = discovery.endpointFor(pairHash)
 
     override fun postLocal(endpoint: LocalEndpoint, envelope: WireEnvelope): Boolean = try {
         val req = Request.Builder()
-            .url("http://${endpoint.host}:${endpoint.port}/handoff")
+            .url("${endpoint.toHttpBaseUrl()}/handoff")
             .post(envelope.toJsonString().toRequestBody(jsonMedia))
             .build()
         localClient.newCall(req).execute().use { it.isSuccessful }
@@ -99,8 +102,16 @@ class HandoffSender(
                     filename = filename
                 )
 
-                val local = adapter.localEndpointFor(mac.pairHash)
-                if (local != null && adapter.postLocal(local, envelope)) {
+                val discoveredLocal = adapter.localEndpointFor(mac.pairHash)
+                val fallbackHintLocal = if (discoveredLocal == null && !mac.localHost.isNullOrBlank() && mac.localPort != null) {
+                    LocalEndpoint(mac.localHost, mac.localPort, mac.pairHash)
+                } else {
+                    null
+                }
+
+                if (discoveredLocal != null && adapter.postLocal(discoveredLocal, envelope)) {
+                    SendOutcome(mac, TransportChannel.LOCAL_WIFI, true)
+                } else if (fallbackHintLocal != null && adapter.postLocal(fallbackHintLocal, envelope)) {
                     SendOutcome(mac, TransportChannel.LOCAL_WIFI, true)
                 } else if (allowCloudRelay) {
                     adapter.pushRelay(mac, envelope)

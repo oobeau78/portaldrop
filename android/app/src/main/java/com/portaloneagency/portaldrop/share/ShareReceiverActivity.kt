@@ -38,35 +38,48 @@ class ShareReceiverActivity : Activity() {
         CoroutineScope(Dispatchers.IO).launch {
             val discovery = LocalMacDiscovery(applicationContext)
             discovery.start()
-            discovery.waitForAnyMatch(macs.map { it.pairHash }.toSet(), maxWaitMs = 2000L)
-            val sender = HandoffSender(store.deviceId(), DefaultTransportAdapter(discovery))
-            val targets = sender.resolveTargets(macs, store.targetMode, store.selectedPairId)
+            var ok = false
+            var errorMsg: String? = null
+            try {
+                discovery.waitForAnyMatch(macs.map { it.pairHash }.toSet(), maxWaitMs = 2000L)
+                val relay = com.portaloneagency.portaldrop.transport.FirebaseRelayClient(store)
+                val sender = HandoffSender(store.deviceId(), DefaultTransportAdapter(discovery, relay))
+                val targets = sender.resolveTargets(macs, store.targetMode, store.selectedPairId)
 
-            val allowRelay = store.isProUnlocked
-            val outcomes = if (incoming.type?.startsWith("image/") == true) {
-                @Suppress("DEPRECATION")
-                val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) {
-                    incoming.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                val allowRelay = store.isProUnlocked
+                val outcomes = if (incoming.type?.startsWith("image/") == true) {
+                    @Suppress("DEPRECATION")
+                    val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) {
+                        incoming.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                    } else {
+                        incoming.getParcelableExtra(Intent.EXTRA_STREAM)
+                    }
+                    val raw = uri?.let {
+                        contentResolver.openInputStream(it)?.use { s ->
+                            val bytes = s.readBytes()
+                            if (bytes.size > 25_000_000) error("Shared image exceeds 25 MB limit")
+                            bytes
+                        }
+                    }
+                    if (raw != null) {
+                        val (compressed, mime) = ImageCompressor.compressForRelay(raw)
+                        sender.send(targets, HandoffKind.PHOTO, compressed, mime, "SharedPhoto.jpg", allowCloudRelay = allowRelay)
+                    } else emptyList()
                 } else {
-                    incoming.getParcelableExtra(Intent.EXTRA_STREAM)
+                    val text = incoming.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+                    if (!text.isNullOrEmpty()) {
+                        val kind = if (text.startsWith("http://") || text.startsWith("https://")) HandoffKind.LINK else HandoffKind.TEXT
+                        sender.send(targets, kind, text.toByteArray(Charsets.UTF_8), allowCloudRelay = allowRelay)
+                    } else emptyList()
                 }
-                val raw = uri?.let { contentResolver.openInputStream(it)?.use { s -> s.readBytes() } }
-                if (raw != null) {
-                    val (compressed, mime) = ImageCompressor.compressForRelay(raw)
-                    sender.send(targets, HandoffKind.PHOTO, compressed, mime, "SharedPhoto.jpg", allowCloudRelay = allowRelay)
-                } else emptyList()
-            } else {
-                val text = incoming.getStringExtra(Intent.EXTRA_TEXT)?.trim()
-                if (!text.isNullOrEmpty()) {
-                    val kind = if (text.startsWith("http://") || text.startsWith("https://")) HandoffKind.LINK else HandoffKind.TEXT
-                    sender.send(targets, kind, text.toByteArray(Charsets.UTF_8), allowCloudRelay = allowRelay)
-                } else emptyList()
+
+                ok = outcomes.any { it.success }
+                errorMsg = outcomes.firstOrNull { !it.success }?.error
+            } catch (e: Exception) {
+                errorMsg = e.message ?: "PortalDrop send failed"
+            } finally {
+                discovery.stop()
             }
-
-            val ok = outcomes.any { it.success }
-            val errorMsg = outcomes.firstOrNull { !it.success }?.error
-
-            discovery.stop()
             withContext(Dispatchers.Main) {
                 Toast.makeText(
                     applicationContext,

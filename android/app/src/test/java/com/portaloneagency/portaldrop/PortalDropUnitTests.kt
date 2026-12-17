@@ -6,6 +6,7 @@ import com.portaloneagency.portaldrop.automation.ScreenshotFilter
 import com.portaloneagency.portaldrop.core.CryptoBox
 import com.portaloneagency.portaldrop.core.HandoffKind
 import com.portaloneagency.portaldrop.core.PairedMac
+import com.portaloneagency.portaldrop.core.QuickSnapRecovery
 import com.portaloneagency.portaldrop.core.TargetMode
 import com.portaloneagency.portaldrop.core.TransportChannel
 import com.portaloneagency.portaldrop.core.WireEnvelope
@@ -14,6 +15,7 @@ import com.portaloneagency.portaldrop.transport.LocalEndpoint
 import com.portaloneagency.portaldrop.transport.TransportAdapter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -117,5 +119,108 @@ class PortalDropUnitTests {
         val localOk = sender.send(listOf(homeMac), HandoffKind.TEXT, "hello".toByteArray(), allowCloudRelay = false)
         assertTrue(localOk.first().success)
         assertEquals(TransportChannel.LOCAL_WIFI, localOk.first().channel)
+    }
+
+    @Test
+    fun freeTierUsesDirectLanHintWhenMdnsMulticastIsBlocked() {
+        val winPc = PairedMac(
+            pairId = "pair-windows-1234",
+            macId = "win-1",
+            macName = "Office PC",
+            pairingKeyB64 = "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=",
+            rtdbUrl = "https://portaldrop-relay-default-rtdb.firebaseio.com",
+            firebaseApiKey = "api-key",
+            localHost = "192.168.1.88",
+            localPort = 47892
+        )
+        var postedTo: LocalEndpoint? = null
+        val fakeAdapter = object : TransportAdapter {
+            override fun localEndpointFor(pairHash: String): LocalEndpoint? = null // mDNS blocked by Windows Firewall
+            override fun postLocal(endpoint: LocalEndpoint, envelope: WireEnvelope): Boolean {
+                postedTo = endpoint
+                return true
+            }
+            override fun pushRelay(mac: PairedMac, envelope: WireEnvelope) {
+                error("Should not use Cloud Relay")
+            }
+        }
+
+        val sender = HandoffSender("android-1", fakeAdapter)
+        val outcomes = sender.send(listOf(winPc), HandoffKind.TEXT, "hello pc".toByteArray(), allowCloudRelay = false)
+        assertTrue(outcomes.first().success)
+        assertEquals(TransportChannel.LOCAL_WIFI, outcomes.first().channel)
+        assertEquals("192.168.1.88", postedTo?.host)
+        assertEquals(47892, postedTo?.port)
+    }
+
+    @Test
+    fun qrParserRejectsMaliciousSsrfUrlsAndInvalidKeys() {
+        val validJson = """
+            {
+              "protocolVersion": 1,
+              "pairId": "68fb6624-91c4-4b1b-a80b-8e0a9af2d9d4",
+              "macId": "mac-1234",
+              "macName": "Beau MacBook",
+              "pairingKeyB64": "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=",
+              "rtdbUrl": "https://portaldrop-relay-default-rtdb.firebaseio.com",
+              "firebaseApiKey": "AIzaSyTest",
+              "localHost": "192.168.1.42",
+              "localPort": 47892
+            }
+        """.trimIndent()
+        val parsed = PairedMac.fromQrJson(validJson)
+        assertNotNull(parsed)
+        assertEquals("192.168.1.42", parsed?.localHost)
+        assertEquals(47892, parsed?.localPort)
+
+        // Reject cleartext HTTP / internal LAN SSRF URLs in rtdbUrl
+        val ssrfJson = validJson.replace("https://portaldrop-relay-default-rtdb.firebaseio.com", "http://192.168.1.1/admin")
+        assertNull(PairedMac.fromQrJson(ssrfJson))
+
+        val attackerDomainJson = validJson.replace("https://portaldrop-relay-default-rtdb.firebaseio.com", "https://evil.example.com")
+        assertNull(PairedMac.fromQrJson(attackerDomainJson))
+
+        // Reject non-32-byte AES key
+        val shortKeyJson = validJson.replace("QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=", "YWJjZA==")
+        assertNull(PairedMac.fromQrJson(shortKeyJson))
+    }
+
+    @Test
+    fun localEndpointFormatsIpv4AndBracketsIpv6Cleanly() {
+        assertEquals("http://192.168.1.20:51234", LocalEndpoint("192.168.1.20", 51234, "abc").toHttpBaseUrl())
+        assertEquals("http://[2601:640:4000::12]:51234", LocalEndpoint("2601:640:4000::12%wlan0", 51234, "abc").toHttpBaseUrl())
+    }
+
+    @Test
+    fun quickSnapRecoveryResolvesPathsAndValidatesImages() {
+        val inMemory = java.io.File("/tmp/in-memory.jpg")
+        assertEquals(
+            inMemory,
+            QuickSnapRecovery.resolveFile(inMemory, "/tmp/saved.jpg", "/tmp/persisted.jpg")
+        )
+        assertEquals(
+            "/tmp/saved.jpg",
+            QuickSnapRecovery.resolveFile(null, "/tmp/saved.jpg", "/tmp/persisted.jpg")?.path
+        )
+        assertEquals(
+            "/tmp/persisted.jpg",
+            QuickSnapRecovery.resolveFile(null, "  ", "/tmp/persisted.jpg")?.path
+        )
+        assertNull(QuickSnapRecovery.resolveFile(null, null, ""))
+
+        val tempDir = java.nio.file.Files.createTempDirectory("quicksnap-test").toFile()
+        try {
+            val missing = java.io.File(tempDir, "missing.jpg")
+            assertFalse(QuickSnapRecovery.isReadableNonEmptyImage(null))
+            assertFalse(QuickSnapRecovery.isReadableNonEmptyImage(missing))
+
+            val emptyFile = java.io.File(tempDir, "empty.jpg").apply { createNewFile() }
+            assertFalse(QuickSnapRecovery.isReadableNonEmptyImage(emptyFile))
+
+            val validFile = java.io.File(tempDir, "valid.jpg").apply { writeBytes(byteArrayOf(0xFF.toByte(), 0xD8.toByte())) }
+            assertTrue(QuickSnapRecovery.isReadableNonEmptyImage(validFile))
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 }

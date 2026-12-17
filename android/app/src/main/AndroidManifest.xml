@@ -4,11 +4,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -47,11 +47,22 @@
             </intent-filter>
         </activity>
 
-        <!-- OS-native Android 15 screenshot watcher (no 6-hour FGS timeout) -->
+        <!-- OS-native Android 15/16 screenshot watcher (no 6-hour FGS timeout) -->
         <service
             android:name=".automation.ScreenshotJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Re-arms TriggerContentUri screenshot job across phone reboots & Play Store updates -->
+        <receiver
+            android:name=".automation.BootCompletedReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Opt-in 2FA code extractor (OS-bound, no FGS required) -->
         <service

@@ -40,26 +40,30 @@ class OtpNotificationListener : NotificationListenerService() {
             if (macs.isEmpty()) return@launch
             val discovery = LocalMacDiscovery(applicationContext)
             discovery.start()
-            discovery.waitForAnyMatch(macs.map { it.pairHash }.toSet(), maxWaitMs = 2000L)
-            val sender = HandoffSender(store.deviceId(), DefaultTransportAdapter(discovery))
-            val targets = sender.resolveTargets(macs, store.targetMode, store.selectedPairId)
-            val outcomes = sender.send(
-                targets = targets,
-                kind = HandoffKind.OTP,
-                plaintext = code.toByteArray(Charsets.UTF_8)
-            )
-            outcomes.filter { it.success }.forEach { out ->
-                store.appendRecent(
-                    com.portaloneagency.portaldrop.core.ActivityEntry(
-                        id = java.util.UUID.randomUUID().toString(),
-                        kind = HandoffKind.OTP,
-                        title = if (code.length == 6) "${code.take(3)} ${code.takeLast(3)}" else code,
-                        macName = out.mac.macName,
-                        channel = out.channel
-                    )
+            try {
+                discovery.waitForAnyMatch(macs.map { it.pairHash }.toSet(), maxWaitMs = 2000L)
+                val relay = com.portaloneagency.portaldrop.transport.FirebaseRelayClient(store)
+                val sender = HandoffSender(store.deviceId(), DefaultTransportAdapter(discovery, relay))
+                val targets = sender.resolveTargets(macs, store.targetMode, store.selectedPairId)
+                val outcomes = sender.send(
+                    targets = targets,
+                    kind = HandoffKind.OTP,
+                    plaintext = code.toByteArray(Charsets.UTF_8)
                 )
+                outcomes.filter { it.success }.forEach { out ->
+                    store.appendRecent(
+                        com.portaloneagency.portaldrop.core.ActivityEntry(
+                            id = java.util.UUID.randomUUID().toString(),
+                            kind = HandoffKind.OTP,
+                            title = if (code.length == 6) "${code.take(3)} ${code.takeLast(3)}" else code,
+                            macName = out.mac.macName,
+                            channel = out.channel
+                        )
+                    )
+                }
+            } finally {
+                discovery.stop()
             }
-            discovery.stop()
         }
     }
 }

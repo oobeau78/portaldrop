@@ -6,7 +6,7 @@ Use these exact values when setting up **PortalDrop** in Google Play Console.
 
 ## 1. App Pricing & In-App Product
 - **App pricing:** `Free`
-- **Release bundle:** `android/dist/PortalDrop-1.0.2-signed.aab` (`versionCode = 3`, `versionName = "1.0.2"`, API 36, Play Billing 8.3.0)
+- **Release bundle:** `android/dist/PortalDrop-1.0.5-signed.aab` (`versionCode = 6`, `versionName = "1.0.5"`, API 36, Play Billing 8.3.0, `OPEN_TESTING_UNLOCK_PRO = false`)
 - **In-App Product (Monetize → Products → In-app products):**
   - **Product ID:** `portaldrop_pro_unlock` *(must match exactly)*
   - **Name:** `PortalDrop Pro (One-Time Unlock)`
@@ -71,12 +71,16 @@ Use these exact values when setting up **PortalDrop** in Google Play Console.
     - **Account / Email / Name:** Not collected (uses Firebase Anonymous Auth + local device UUID).
     - **Photos / Text / OTPs:** Encrypted end-to-end (AES-256-GCM) on-device before leaving the phone; never readable by the server; deleted immediately on delivery (max 10-minute TTL).
     - **In-App Purchases:** Handled by Google Play Billing.
-- **Reviewer Notes (App Access / Permissions):**
+- **Reviewer Notes (App Access / Photo & Video Permissions Declaration):**
   ```
   PortalDrop is a cross-device clipboard and screenshot handoff companion for macOS and Windows (free desktop apps available at https://portaldrop.portaloneagency.com).
 
-  Permissions used (all strictly opt-in):
-  1. CAMERA: Used only to scan the pairing QR code on the user's Mac/PC and for manual Quick-Snap photo capture.
-  2. READ_MEDIA_IMAGES: Requested only if the user enables "Auto-Send Screenshots" (Pro) so Android's JobScheduler TriggerContentUri can forward newly captured screenshots to the user's paired computer.
-  3. NotificationListenerService (PortalDrop 2FA Handoff): Disabled by default. Requested only if the user taps "Auto-Send 2FA Codes" (Pro) to extract numeric OTP codes locally on-device and copy them to their paired computer's clipboard.
+  Why Photo Picker cannot be used (READ_MEDIA_IMAGES Core Functionality Justification):
+  PortalDrop's core automated feature ("Auto-Send Screenshots") runs passively in the background via Android's OS-native JobScheduler TriggerContentUri to detect newly captured screenshots and copy them directly to the user's paired Mac/PC clipboard with zero manual taps. Android's System Photo Picker requires interactive per-image UI selection and cannot trigger automatically in the background when a user captures a screenshot.
+
+  Permissions used (all strictly opt-in with Prominent In-App Disclosure dialogs):
+  1. CAMERA: Used only to scan the local pairing QR code on the user's Mac/PC and for manual Quick-Snap photo capture.
+  2. READ_MEDIA_IMAGES: Disabled by default. Shown an explicit in-app Prominent Disclosure dialog and requested only if the user enables "Auto-Send Screenshots" (Pro).
+  3. NotificationListenerService (PortalDrop 2FA Handoff): Disabled by default. Shown an explicit in-app Prominent Disclosure dialog and opened only if the user enables "Auto-Send 2FA Codes" (Pro) to extract 4–8 digit OTP codes locally on-device.
+  4. RECEIVE_BOOT_COMPLETED: Used solely to re-schedule the opt-in TriggerContentUri screenshot job after device restart.
   ```

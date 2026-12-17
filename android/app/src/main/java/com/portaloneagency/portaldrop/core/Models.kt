@@ -1,6 +1,8 @@
 package com.portaloneagency.portaldrop.core
 
 import org.json.JSONObject
+import java.net.URI
+import java.util.Base64
 import java.util.UUID
 
 enum class HandoffKind(val wireValue: String) {
@@ -35,7 +37,9 @@ data class PairedMac(
     val macName: String,
     val pairingKeyB64: String,
     val rtdbUrl: String,
-    val firebaseApiKey: String
+    val firebaseApiKey: String,
+    val localHost: String? = null,
+    val localPort: Int? = null
 ) {
     val pairHash: String
         get() = CryptoBox.sha256Prefix12(pairId)
@@ -48,20 +52,59 @@ data class PairedMac(
         put("pairingKeyB64", pairingKeyB64)
         put("rtdbUrl", rtdbUrl)
         put("firebaseApiKey", firebaseApiKey)
+        if (!localHost.isNullOrBlank()) put("localHost", localHost)
+        if (localPort != null && localPort in 1..65535) put("localPort", localPort)
     }
 
     companion object {
-        fun fromQrJson(raw: String): PairedMac? = try {
-            val obj = JSONObject(raw)
-            val pairId = obj.getString("pairId")
-            val macId = obj.getString("macId")
-            val macName = obj.getString("macName")
-            val key = obj.getString("pairingKeyB64")
-            val rtdbUrl = obj.getString("rtdbUrl")
-            val apiKey = obj.getString("firebaseApiKey")
-            PairedMac(pairId, macId, macName, key, rtdbUrl, apiKey)
-        } catch (_: Exception) {
-            null
+        fun isValidFirebaseRtdbUrl(url: String): Boolean {
+            return try {
+                val uri = URI(url.trim())
+                val scheme = uri.scheme?.lowercase()
+                val host = uri.host?.lowercase() ?: return false
+                scheme == "https" && (host.endsWith(".firebaseio.com") || host.endsWith(".firebasedatabase.app"))
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        fun fromQrJson(raw: String): PairedMac? {
+            return try {
+                val obj = JSONObject(raw)
+                val pairId = obj.getString("pairId").trim()
+                val macId = obj.getString("macId").trim()
+                val macName = obj.getString("macName").trim().ifEmpty { "Computer" }.take(64)
+                val key = obj.getString("pairingKeyB64").trim()
+                val rtdbUrl = obj.getString("rtdbUrl").trim()
+                val apiKey = obj.getString("firebaseApiKey").trim()
+
+                if (pairId.length !in 8..64 || macId.isEmpty() || apiKey.isEmpty()) {
+                    return null
+                }
+                val decodedKey = Base64.getDecoder().decode(key)
+                if (decodedKey.size != 32) {
+                    return null
+                }
+                if (!isValidFirebaseRtdbUrl(rtdbUrl)) {
+                    return null
+                }
+
+                val localHost = obj.optString("localHost", "").trim().takeIf { it.isNotEmpty() }
+                val localPort = obj.optInt("localPort", 0).takeIf { it in 1..65535 }
+
+                PairedMac(
+                    pairId = pairId,
+                    macId = macId,
+                    macName = macName,
+                    pairingKeyB64 = key,
+                    rtdbUrl = rtdbUrl,
+                    firebaseApiKey = apiKey,
+                    localHost = localHost,
+                    localPort = localPort
+                )
+            } catch (_: Exception) {
+                null
+            }
         }
     }
 }

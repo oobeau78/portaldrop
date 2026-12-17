@@ -120,8 +120,8 @@ fun QrScannerScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Scan Mac QR Code", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("Open PortalDrop in your Mac menu bar → Pair Phone", color = StudioColors.SlateOnDark, fontSize = 12.sp)
+                    Text("Scan Computer QR Code", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Open PortalDrop on your Mac or Windows PC → Pair Phone", color = StudioColors.SlateOnDark, fontSize = 12.sp)
                 }
                 Button(
                     onClick = onCancel,

@@ -8,7 +8,10 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 object ImageCompressor {
+    private const val MAX_RAW_FALLBACK_BYTES = 4_000_000 // Safe below 8 MB Base64 RTDB limit
+
     fun compressForRelay(rawBytes: ByteArray, maxDimension: Int = 1800, quality: Int = 84): Pair<ByteArray, String> {
+        require(rawBytes.isNotEmpty()) { "Image file is empty" }
         val rotationDegrees = readExifRotation(rawBytes)
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, opts)
@@ -19,7 +22,12 @@ object ImageCompressor {
         }
         val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
         val bmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOpts)
-            ?: return Pair(rawBytes, "image/png")
+        if (bmp == null) {
+            require(rawBytes.size <= MAX_RAW_FALLBACK_BYTES) {
+                "Unsupported or oversized image format (${rawBytes.size / 1024} KB)"
+            }
+            return Pair(rawBytes, "image/png")
+        }
 
         val oriented = if (rotationDegrees != 0f) {
             val matrix = Matrix().apply { postRotate(rotationDegrees) }

@@ -4,6 +4,8 @@ import Network
 /// Advertises `_portaldrop._tcp.` via Bonjour and accepts AES-256-GCM encrypted
 /// `POST /handoff` JSON envelopes directly over local Wi-Fi.
 public final class LocalReceiver: @unchecked Sendable {
+    public static let maxRequestBytes = 10_485_760 // 10 MB safety cap against LAN memory DoS
+
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "com.portaloneagency.portaldrop.localreceiver")
     private let onEnvelope: @Sendable (WireEnvelope) -> Void
@@ -56,6 +58,11 @@ public final class LocalReceiver: @unchecked Sendable {
             var acc = buffer
             if let data { acc.append(data) }
 
+            if acc.count > Self.maxRequestBytes || Self.exceedsContentLengthCap(acc) {
+                Self.sendHTTPResponse(on: connection, status: "413 Payload Too Large", body: "{\"ok\":false}")
+                return
+            }
+
             if let parsedBody = Self.extractCompleteHTTPBody(from: acc) {
                 self.processBody(parsedBody, connection: connection)
                 return
@@ -80,6 +87,23 @@ public final class LocalReceiver: @unchecked Sendable {
         }
     }
 
+    private static func exceedsContentLengthCap(_ raw: Data) -> Bool {
+        let separator = Data("\r\n\r\n".utf8)
+        guard let headerEndRange = raw.range(of: separator) else {
+            return raw.count > 16_384 // Header itself should never exceed 16 KB
+        }
+        let headerData = raw.subdata(in: 0..<headerEndRange.lowerBound)
+        guard let headerString = String(data: headerData, encoding: .utf8) else { return true }
+        for line in headerString.split(separator: "\r\n") {
+            let parts = line.split(separator: ":", maxSplits: 1)
+            if parts.count == 2 && parts[0].trimmingCharacters(in: .whitespaces).lowercased() == "content-length" {
+                let len = Int(parts[1].trimmingCharacters(in: .whitespaces)) ?? 0
+                if len < 0 || len > maxRequestBytes { return true }
+            }
+        }
+        return false
+    }
+
     public static func extractCompleteHTTPBody(from raw: Data) -> Data? {
         let separator = Data("\r\n\r\n".utf8)
         guard let headerEndRange = raw.range(of: separator) else { return nil }
@@ -94,9 +118,10 @@ public final class LocalReceiver: @unchecked Sendable {
             }
         }
 
+        guard contentLength > 0, contentLength <= maxRequestBytes else { return nil }
         let bodyStart = headerEndRange.upperBound
         let availableBodyCount = raw.count - bodyStart
-        guard availableBodyCount >= contentLength, contentLength > 0 else { return nil }
+        guard availableBodyCount >= contentLength else { return nil }
         return raw.subdata(in: bodyStart..<(bodyStart + contentLength))
     }
 

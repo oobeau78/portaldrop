@@ -18,7 +18,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,18 +32,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import java.io.File
+import androidx.lifecycle.lifecycleScope
 import com.portaloneagency.portaldrop.automation.ScreenshotJobService
 import com.portaloneagency.portaldrop.billing.ProBillingManager
 import com.portaloneagency.portaldrop.core.ActivityEntry
 import com.portaloneagency.portaldrop.core.HandoffKind
 import com.portaloneagency.portaldrop.core.PairedMac
 import com.portaloneagency.portaldrop.core.PairedMacStore
+import com.portaloneagency.portaldrop.core.QuickSnapRecovery
 import com.portaloneagency.portaldrop.core.TargetMode
+import com.portaloneagency.portaldrop.core.TransportChannel
 import com.portaloneagency.portaldrop.transport.DefaultTransportAdapter
+import com.portaloneagency.portaldrop.transport.FirebaseRelayClient
 import com.portaloneagency.portaldrop.transport.HandoffSender
 import com.portaloneagency.portaldrop.transport.ImageCompressor
 import com.portaloneagency.portaldrop.transport.LocalMacDiscovery
@@ -46,27 +56,49 @@ import com.portaloneagency.portaldrop.ui.HomeScreen
 import com.portaloneagency.portaldrop.ui.ProUpgradeSheet
 import com.portaloneagency.portaldrop.ui.QrScannerScreen
 import com.portaloneagency.portaldrop.ui.theme.PortalDropTheme
+import com.portaloneagency.portaldrop.ui.theme.StudioColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     private lateinit var store: PairedMacStore
     private lateinit var discovery: LocalMacDiscovery
     private lateinit var billingManager: ProBillingManager
+    private lateinit var relayClient: FirebaseRelayClient
     private val recent = mutableStateListOf<ActivityEntry>()
     private var showQrScanner by mutableStateOf(false)
     private var showProSheet by mutableStateOf(false)
     private var proSheetReason by mutableStateOf<String?>(null)
+    private var showScreenshotDisclosure by mutableStateOf(false)
+    private var show2faDisclosure by mutableStateOf(false)
+    private var showAppSettingsPrompt by mutableStateOf(false)
+    private var macPendingUnpair by mutableStateOf<PairedMac?>(null)
     private var statusMessage by mutableStateOf<String?>(null)
     private var autoScreenshotsState by mutableStateOf(false)
     private var screenshotObserver: ContentObserver? = null
 
+    private enum class PendingCameraAction { QR_SCANNER, QUICK_SNAP }
+
+    private var pendingCameraAction: PendingCameraAction? = null
+
     private val cameraPermLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) showQrScanner = true else statusMessage = "Camera permission is needed to scan Mac QR codes."
+        val action = pendingCameraAction
+        pendingCameraAction = null
+        if (granted) {
+            when (action) {
+                PendingCameraAction.QUICK_SNAP -> launchQuickSnap()
+                PendingCameraAction.QR_SCANNER, null -> showQrScanner = true
+            }
+        } else {
+            statusMessage = when (action) {
+                PendingCameraAction.QUICK_SNAP -> "Camera permission is needed for Quick-Snap Photo."
+                PendingCameraAction.QR_SCANNER, null -> "Camera permission is needed to scan pairing QR codes."
+            }
+        }
     }
 
     private val mediaPermLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -79,30 +111,83 @@ class MainActivity : ComponentActivity() {
         } else {
             store.autoSendScreenshots = false
             autoScreenshotsState = false
-            statusMessage = "Choose 'Allow all' for Photos permission to enable Auto-Send Screenshots."
+            val perm = mediaPermissionName()
+            if (!ActivityCompat.shouldShowRequestPermissionRationale(this, perm)) {
+                showAppSettingsPrompt = true
+            } else {
+                statusMessage = "Choose 'Allow all' for Photos permission to enable Auto-Send Screenshots."
+            }
         }
     }
 
     private var pendingSnapFile: File? = null
 
     private val quickSnapLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
-        val file = pendingSnapFile
+        val file = QuickSnapRecovery.resolveFile(
+            inMemory = pendingSnapFile,
+            savedInstancePath = null,
+            persistedPath = if (::store.isInitialized) store.pendingQuickSnapPath else null
+        )
         pendingSnapFile = null
-        if (!saved || file == null || !file.exists()) {
+        if (::store.isInitialized) {
+            store.pendingQuickSnapPath = null
+        }
+
+        if (!saved) {
             file?.delete()
             return@registerForActivityResult
         }
-        val raw = file.readBytes()
-        file.delete()
-        sendPayload(HandoffKind.PHOTO, raw, "QuickSnap.jpg", "Quick-Snap Photo")
+        if (!QuickSnapRecovery.isReadableNonEmptyImage(file) || file == null) {
+            file?.delete()
+            statusMessage = "Quick-Snap failed: captured photo was empty or missing"
+            return@registerForActivityResult
+        }
+        val macs = store.listMacs()
+        if (macs.isEmpty()) {
+            file.delete()
+            statusMessage = "Pair a computer first"
+            return@registerForActivityResult
+        }
+
+        statusMessage = "Sending Quick-Snap Photo…"
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val raw = try {
+                    file.readBytes()
+                } finally {
+                    file.delete()
+                }
+                sendPayloadInternal(macs, HandoffKind.PHOTO, raw, "QuickSnap.jpg", "Quick-Snap Photo")
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    statusMessage = "Quick-Snap failed: ${e.message ?: "unknown error"}"
+                }
+            }
+        }
     }
 
     private fun launchQuickSnap() {
         val dir = File(cacheDir, "quicksnap").apply { mkdirs() }
         val tempFile = File(dir, "snap_${System.currentTimeMillis()}.jpg")
-        pendingSnapFile = tempFile
-        val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", tempFile)
-        quickSnapLauncher.launch(uri)
+        try {
+            if (!tempFile.exists()) {
+                tempFile.createNewFile()
+            }
+            pendingSnapFile = tempFile
+            store.pendingQuickSnapPath = tempFile.absolutePath
+            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", tempFile)
+            quickSnapLauncher.launch(uri)
+        } catch (e: Exception) {
+            pendingSnapFile = null
+            store.pendingQuickSnapPath = null
+            tempFile.delete()
+            statusMessage = "Could not open camera: ${e.message ?: "unknown error"}"
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pendingSnapFile?.absolutePath?.let { outState.putString(KEY_PENDING_SNAP_PATH, it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -111,6 +196,12 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         store = PairedMacStore(applicationContext)
+        relayClient = FirebaseRelayClient(store)
+        pendingSnapFile = QuickSnapRecovery.resolveFile(
+            inMemory = pendingSnapFile,
+            savedInstancePath = savedInstanceState?.getString(KEY_PENDING_SNAP_PATH),
+            persistedPath = store.pendingQuickSnapPath
+        )
         billingManager = ProBillingManager(applicationContext, store) { message ->
             runOnUiThread {
                 statusMessage = message
@@ -145,7 +236,6 @@ class MainActivity : ComponentActivity() {
                 var has2faPerm by remember { mutableStateOf(hasNotificationListenerPermission()) }
 
                 LaunchedEffect(Unit) {
-                    val relayClient = com.portaloneagency.portaldrop.transport.FirebaseRelayClient()
                     while (true) {
                         localHashes = discovery.discoveredHashes()
                         has2faPerm = hasNotificationListenerPermission()
@@ -154,7 +244,7 @@ class MainActivity : ComponentActivity() {
                             recent.clear()
                             recent.addAll(latest)
                         }
-                        // Poll Mac -> Android clipboard/link pushes over E2EE RTDB (Pro Cloud Relay)
+                        // Poll Mac/PC -> Android clipboard/link pushes over E2EE RTDB (Pro Cloud Relay)
                         val currentMacs = store.listMacs()
                         if (store.isProUnlocked && currentMacs.isNotEmpty()) {
                             val incoming = withContext(Dispatchers.IO) {
@@ -172,7 +262,7 @@ class MainActivity : ComponentActivity() {
                                         kind = kind,
                                         title = text,
                                         macName = "From ${mac.macName}",
-                                        channel = com.portaloneagency.portaldrop.core.TransportChannel.CLOUD_RELAY
+                                        channel = TransportChannel.CLOUD_RELAY
                                     )
                                     store.appendRecent(entry)
                                     recent.add(0, entry)
@@ -200,7 +290,7 @@ class MainActivity : ComponentActivity() {
                             showQrScanner = false
                             scope.launch {
                                 withContext(Dispatchers.IO) {
-                                    val sender = HandoffSender(store.deviceId(), DefaultTransportAdapter(discovery))
+                                    val sender = HandoffSender(store.deviceId(), DefaultTransportAdapter(discovery, relayClient))
                                     sender.send(
                                         listOf(mac),
                                         HandoffKind.PING,
@@ -236,21 +326,28 @@ class MainActivity : ComponentActivity() {
                             store.targetMode = TargetMode.SPECIFIC
                             store.selectedPairId = mac.pairId
                         },
+                        onRequestUnpairMac = { mac ->
+                            macPendingUnpair = mac
+                        },
                         onPairMac = {
                             if (!isProUnlocked && macs.isNotEmpty()) {
-                                proSheetReason = "Free tier includes 1 computer on local Wi-Fi. Unlock Pro once to pair unlimited Macs and Windows PCs."
+                                proSheetReason = "Free tier includes 1 computer on local Wi-Fi (tap × on your paired computer to switch, or unlock Pro once for unlimited Macs and Windows PCs)."
                                 showProSheet = true
                             } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                                 showQrScanner = true
                             } else {
+                                pendingCameraAction = PendingCameraAction.QR_SCANNER
                                 cameraPermLauncher.launch(Manifest.permission.CAMERA)
                             }
                         },
                         onQuickSnap = {
                             if (macs.isEmpty()) {
-                                statusMessage = "Pair a Mac first"
-                            } else {
+                                statusMessage = "Pair a computer first"
+                            } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                                 launchQuickSnap()
+                            } else {
+                                pendingCameraAction = PendingCameraAction.QUICK_SNAP
+                                cameraPermLauncher.launch(Manifest.permission.CAMERA)
                             }
                         },
                         onSendClipboard = {
@@ -260,7 +357,10 @@ class MainActivity : ComponentActivity() {
                             val mime = uri?.let { contentResolver.getType(it) }
                             if (uri != null && mime?.startsWith("image/") == true) {
                                 val raw = try {
-                                    contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                    contentResolver.openInputStream(uri)?.use { stream ->
+                                        val bytes = stream.readBytes()
+                                        if (bytes.size > 25_000_000) null else bytes
+                                    }
                                 } catch (_: Exception) {
                                     null
                                 }
@@ -289,9 +389,10 @@ class MainActivity : ComponentActivity() {
                                     store.autoSendScreenshots = true
                                     ScreenshotJobService.schedule(applicationContext)
                                     registerScreenshotObserver()
+                                } else if (!store.hasAcceptedScreenshotDisclosure) {
+                                    showScreenshotDisclosure = true
                                 } else {
-                                    val perm = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
-                                    mediaPermLauncher.launch(perm)
+                                    mediaPermLauncher.launch(mediaPermissionName())
                                 }
                             } else {
                                 autoScreenshotsState = false
@@ -305,10 +406,7 @@ class MainActivity : ComponentActivity() {
                                 proSheetReason = "Unlock PortalDrop Pro once to hand off 2FA login codes straight to your computer automatically."
                                 showProSheet = true
                             } else if (enabled && !hasNotificationListenerPermission()) {
-                                store.autoSend2fa = true
-                                auto2fa = true
-                                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                                statusMessage = "Enable PortalDrop 2FA Handoff in Notification Access"
+                                show2faDisclosure = true
                             } else {
                                 auto2fa = enabled
                                 store.autoSend2fa = enabled
@@ -319,6 +417,151 @@ class MainActivity : ComponentActivity() {
                             showProSheet = true
                         }
                     )
+
+                    // Prominent Disclosure Dialog for READ_MEDIA_IMAGES (Google Play Photo & Video / User Data Policy)
+                    if (showScreenshotDisclosure) {
+                        AlertDialog(
+                            onDismissRequest = { showScreenshotDisclosure = false },
+                            title = { Text("Allow Automatic Screenshot Detection?") },
+                            text = {
+                                Text(
+                                    "To detect newly captured screenshots without manual share taps, PortalDrop requests Photos & Media access (choose \"Allow all\" on the next prompt).\n\n" +
+                                        "• PortalDrop only reads newly taken screenshots while this toggle is on.\n" +
+                                        "• Every screenshot is encrypted on-device with AES-256-GCM using your private pairing key and sent solely to your paired computer.\n" +
+                                        "• Your media is never sold, analyzed for ads, or readable by Portal One Agency."
+                                )
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        showScreenshotDisclosure = false
+                                        store.hasAcceptedScreenshotDisclosure = true
+                                        mediaPermLauncher.launch(mediaPermissionName())
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = StudioColors.StudioTeal,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text("Continue")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showScreenshotDisclosure = false }) {
+                                    Text("Not now")
+                                }
+                            }
+                        )
+                    }
+
+                    // Prominent Disclosure Dialog for NotificationListenerService (Google Play User Data Policy)
+                    if (show2faDisclosure) {
+                        AlertDialog(
+                            onDismissRequest = { show2faDisclosure = false },
+                            title = { Text("Allow Local 2FA Code Detection?") },
+                            text = {
+                                Text(
+                                    "To copy incoming verification codes straight to your paired computer's clipboard, PortalDrop uses Android Notification Access (\"PortalDrop 2FA Handoff\").\n\n" +
+                                        "• Incoming notifications are checked locally on your phone strictly for 4–8 digit login codes.\n" +
+                                        "• Only the numeric code is encrypted (AES-256-GCM) and sent to your paired computer.\n" +
+                                        "• Full notification bodies, conversations, and non-2FA alerts are never stored or transmitted."
+                                )
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        show2faDisclosure = false
+                                        store.hasAccepted2faDisclosure = true
+                                        store.autoSend2fa = true
+                                        auto2fa = true
+                                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = StudioColors.StudioTeal,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text("Open Settings")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { show2faDisclosure = false }) {
+                                    Text("Not now")
+                                }
+                            }
+                        )
+                    }
+
+                    // Recovery dialog when Android suppresses repeated READ_MEDIA_IMAGES prompts or user chose partial access
+                    if (showAppSettingsPrompt) {
+                        AlertDialog(
+                            onDismissRequest = { showAppSettingsPrompt = false },
+                            title = { Text("Full Photos Access Required") },
+                            text = {
+                                Text("Android background screenshot detection requires \"Allow all\" Photos & videos permission. Open App Settings → Permissions → Photos and videos → select \"Allow all\".")
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        showAppSettingsPrompt = false
+                                        val intent = Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.fromParts("package", packageName, null)
+                                        )
+                                        startActivity(intent)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = StudioColors.StudioTeal,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text("Open App Settings")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showAppSettingsPrompt = false }) {
+                                    Text("Cancel")
+                                }
+                            }
+                        )
+                    }
+
+                    // Unpair Computer Confirmation Dialog (honors Privacy Policy Section 4 & lets Free users switch computers)
+                    macPendingUnpair?.let { targetMac ->
+                        AlertDialog(
+                            onDismissRequest = { macPendingUnpair = null },
+                            title = { Text("Unpair ${targetMac.macName}?") },
+                            text = {
+                                Text("This permanently deletes the local pairing key for ${targetMac.macName} from your phone and clears any undelivered cloud relay items.")
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        macPendingUnpair = null
+                                        store.removeMac(targetMac.pairId)
+                                        macs = store.listMacs()
+                                        targetMode = store.targetMode
+                                        selectedPairId = store.selectedPairId
+                                        scope.launch(Dispatchers.IO) {
+                                            relayClient.cleanupOnUnpair(targetMac)
+                                        }
+                                        statusMessage = "Unpaired ${targetMac.macName}"
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = StudioColors.StudioTeal,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text("Unpair")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { macPendingUnpair = null }) {
+                                    Text("Cancel")
+                                }
+                            }
+                        )
+                    }
 
                     if (showProSheet && !isProUnlocked) {
                         ProUpgradeSheet(
@@ -341,11 +584,26 @@ class MainActivity : ComponentActivity() {
     private fun sendPayload(kind: HandoffKind, rawBytes: ByteArray, filename: String?, displayTitle: String) {
         val macs = store.listMacs()
         if (macs.isEmpty()) {
-            statusMessage = "Pair a Mac first"
+            statusMessage = "Pair a computer first"
             return
         }
-        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-            val sender = HandoffSender(store.deviceId(), DefaultTransportAdapter(discovery))
+        lifecycleScope.launch(Dispatchers.IO) {
+            sendPayloadInternal(macs, kind, rawBytes, filename, displayTitle)
+        }
+    }
+
+    private suspend fun sendPayloadInternal(
+        macs: List<PairedMac>,
+        kind: HandoffKind,
+        rawBytes: ByteArray,
+        filename: String?,
+        displayTitle: String
+    ) {
+        try {
+            if (discovery.discoveredHashes().isEmpty()) {
+                discovery.waitForAnyMatch(macs.map { it.pairHash }.toSet(), maxWaitMs = 2000L)
+            }
+            val sender = HandoffSender(store.deviceId(), DefaultTransportAdapter(discovery, relayClient))
             val targets = sender.resolveTargets(macs, store.targetMode, store.selectedPairId)
             val (payloadBytes, mime) = if (kind == HandoffKind.PHOTO || kind == HandoffKind.SCREENSHOT) {
                 ImageCompressor.compressForRelay(rawBytes)
@@ -385,13 +643,18 @@ class MainActivity : ComponentActivity() {
                     statusMessage = error ?: "Send failed: Check connection"
                 }
             }
+        } catch (e: Exception) {
+            withContext(Dispatchers.Main) {
+                statusMessage = "Send failed: ${e.message ?: "unknown error"}"
+            }
         }
     }
 
-    private fun hasMediaPermission(): Boolean {
-        val perm = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
-        return ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED
-    }
+    private fun mediaPermissionName(): String =
+        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private fun hasMediaPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, mediaPermissionName()) == PackageManager.PERMISSION_GRANTED
 
     private fun hasNotificationListenerPermission(): Boolean {
         return NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
@@ -400,6 +663,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         billingManager.refreshEntitlements()
+        if (store.isProUnlocked && store.autoSendScreenshots && hasMediaPermission()) {
+            autoScreenshotsState = true
+            ScreenshotJobService.schedule(applicationContext)
+            registerScreenshotObserver()
+        }
     }
 
     private fun registerScreenshotObserver() {
@@ -407,7 +675,7 @@ class MainActivity : ComponentActivity() {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean, uri: Uri?) {
                 if (!store.isProUnlocked || !store.autoSendScreenshots || !hasMediaPermission()) return
-                kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                lifecycleScope.launch(Dispatchers.IO) {
                     val uris = if (uri != null) listOf(uri) else emptyList()
                     ScreenshotJobService.processTriggeredUris(applicationContext, uris)
                 }
@@ -433,5 +701,9 @@ class MainActivity : ComponentActivity() {
         billingManager.endConnection()
         discovery.stop()
         super.onDestroy()
+    }
+
+    companion object {
+        private const val KEY_PENDING_SNAP_PATH = "pending_snap_path"
     }
 }

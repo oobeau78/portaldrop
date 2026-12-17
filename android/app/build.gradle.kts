@@ -1,5 +1,6 @@
 import java.util.Properties
 import java.io.FileInputStream
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -14,6 +15,8 @@ val keystoreProps = Properties().apply {
     }
 }
 
+val openTestingUnlockPro = (project.findProperty("openTestingUnlockPro") as? String)?.toBoolean() ?: false
+
 android {
     namespace = "com.portaloneagency.portaldrop"
     compileSdk = 36
@@ -22,12 +25,12 @@ android {
         applicationId = "com.portaloneagency.portaldrop"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.0.4"
+        versionCode = 6
+        versionName = "1.0.5"
 
-        // Open Testing build: unlocks Pro for testers without requiring Play Billing.
-        // Set to false before Production Play Store launch.
-        buildConfigField("boolean", "OPEN_TESTING_UNLOCK_PRO", "true")
+        // Production default is false so Play Billing enforces Pro unlock.
+        // Pass -PopenTestingUnlockPro=true only if building an unlocked tester APK.
+        buildConfigField("boolean", "OPEN_TESTING_UNLOCK_PRO", openTestingUnlockPro.toString())
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -61,12 +64,15 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 

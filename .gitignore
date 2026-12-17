@@ -1,6 +1,8 @@
 .DS_Store
 *.swp
 .firebase/
+node_modules/
+firebase/functions/node_modules/
 
 # Build outputs
 macos/.build/

@@ -22,6 +22,7 @@ public final class HandoffCoordinator: ObservableObject {
     private var localReceiver: LocalReceiver?
     private var relayClient: RealtimeRelayClient?
     private var seenMessageIDs: Set<String> = []
+    private var seenMessageOrder: [String] = []
     private let defaultRtdbUrl: String
     private let defaultFirebaseApiKey: String
 
@@ -53,6 +54,7 @@ public final class HandoffCoordinator: ObservableObject {
         try? pairingStore.save(fresh)
         self.config = fresh
         self.seenMessageIDs.removeAll()
+        self.seenMessageOrder.removeAll()
         startServices(with: fresh)
     }
 
@@ -83,7 +85,7 @@ public final class HandoffCoordinator: ObservableObject {
 
         let relay = RealtimeRelayClient(config: cfg)
         self.relayClient = relay
-        Task {
+        Task { [weak self] in
             await relay.startListening(
                 onStatusChange: { [weak self] connected in
                     Task { @MainActor [weak self] in
@@ -106,8 +108,10 @@ public final class HandoffCoordinator: ObservableObject {
     public func handleIncoming(envelope: WireEnvelope, channel: TransportChannel) -> HandoffItem? {
         guard !seenMessageIDs.contains(envelope.id) else { return nil }
         seenMessageIDs.insert(envelope.id)
-        if seenMessageIDs.count > 200 {
-            seenMessageIDs.removeFirst()
+        seenMessageOrder.append(envelope.id)
+        if seenMessageOrder.count > 200 {
+            let oldest = seenMessageOrder.removeFirst()
+            seenMessageIDs.remove(oldest)
         }
 
         guard let cfg = config, let key = cfg.keyData else { return nil }

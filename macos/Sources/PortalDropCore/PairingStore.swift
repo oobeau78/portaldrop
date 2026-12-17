@@ -18,6 +18,7 @@ public final class PairingStore: @unchecked Sendable {
     public func save(_ config: PairingConfig) throws {
         let data = try JSONEncoder().encode(config)
         try data.write(to: fileURL, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
     }
 
     public func clear() {

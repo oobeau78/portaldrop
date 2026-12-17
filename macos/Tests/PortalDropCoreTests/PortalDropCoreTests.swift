@@ -61,6 +61,11 @@ struct PortalDropCoreTests {
         #expect(parsed.first?.id == "m1")
         #expect(RTDBEventParser.isStale(createdAtMs: 1_000, nowMs: 700_000) == true)
         #expect(RTDBEventParser.isStale(createdAtMs: 650_000, nowMs: 700_000) == false)
+        #expect(RTDBEventParser.shouldReconnect(eventType: "auth_revoked") == true)
+        #expect(RTDBEventParser.shouldReconnect(eventType: "cancel") == true)
+        #expect(RTDBEventParser.shouldReconnect(eventType: "put") == false)
+        #expect(RTDBEventParser.shouldReconnect(eventType: "patch") == false)
+        #expect(RTDBEventParser.shouldReconnect(eventType: "keep-alive") == false)
     }
 
     @Test("CacheManager prunes files older than 24h while preserving active files")

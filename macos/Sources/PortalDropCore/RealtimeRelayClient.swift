@@ -38,22 +38,42 @@ public enum RTDBEventParser {
     public static func isStale(createdAtMs: Int64, nowMs: Int64 = Int64(Date().timeIntervalSince1970 * 1000), maxAgeMs: Int64 = 600_000) -> Bool {
         (nowMs - createdAtMs) > maxAgeMs
     }
+
+    public static func shouldReconnect(eventType: String) -> Bool {
+        eventType == "auth_revoked" || eventType == "cancel"
+    }
 }
 
 public actor RealtimeRelayClient {
     private let config: PairingConfig
     private let authClient: FirebaseAuthClient
     private let urlSession: URLSession
+    private let streamSession: URLSession
     private var streamTask: Task<Void, Never>?
+    private var registeredLocalId: String?
 
-    public init(config: PairingConfig, urlSession: URLSession = .shared) {
+    public init(config: PairingConfig, urlSession: URLSession? = nil) {
         self.config = config
-        self.authClient = FirebaseAuthClient(apiKey: config.firebaseApiKey, urlSession: urlSession)
-        self.urlSession = urlSession
+        let restSession = urlSession ?? .shared
+        self.urlSession = restSession
+        if let customSession = urlSession {
+            self.streamSession = customSession
+        } else {
+            let streamConfig = URLSessionConfiguration.ephemeral
+            streamConfig.timeoutIntervalForRequest = 90
+            streamConfig.timeoutIntervalForResource = 3300
+            streamConfig.requestCachePolicy = .reloadIgnoringLocalCacheData
+            streamConfig.urlCache = nil
+            self.streamSession = URLSession(configuration: streamConfig)
+        }
+        self.authClient = FirebaseAuthClient(apiKey: config.firebaseApiKey, urlSession: restSession)
     }
 
-    public func registerMembership() async throws {
+    public func registerMembership(force: Bool = false) async throws {
         let session = try await authClient.validSession()
+        if !force, registeredLocalId == session.localId {
+            return
+        }
         let base = config.rtdbUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let url = URL(string: "\(base)/pairs/\(config.pairId)/members/\(session.localId).json?auth=\(session.idToken)")!
         var req = URLRequest(url: url)
@@ -64,6 +84,7 @@ public actor RealtimeRelayClient {
         guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw URLError(.badServerResponse)
         }
+        registeredLocalId = session.localId
     }
 
     public func startListening(
@@ -72,18 +93,24 @@ public actor RealtimeRelayClient {
     ) {
         stopListening()
         streamTask = Task {
+            var forceMemberRefresh = false
             while !Task.isCancelled {
                 do {
-                    try await registerMembership()
+                    try await registerMembership(force: forceMemberRefresh)
+                    forceMemberRefresh = false
                     let session = try await authClient.validSession()
                     let base = config.rtdbUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
                     let url = URL(string: "\(base)/pairs/\(config.pairId)/inbox/mac.json?auth=\(session.idToken)")!
                     var req = URLRequest(url: url)
                     req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-                    req.timeoutInterval = 300
+                    req.timeoutInterval = 90
 
-                    let (bytes, response) = try await urlSession.bytes(for: req)
+                    let (bytes, response) = try await streamSession.bytes(for: req)
                     guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                        if let http = response as? HTTPURLResponse, http.statusCode == 401 || http.statusCode == 403 {
+                            await authClient.invalidateTokenOnly()
+                            forceMemberRefresh = true
+                        }
                         onStatusChange(false)
                         try await Task.sleep(for: .seconds(5))
                         continue
@@ -95,6 +122,13 @@ public actor RealtimeRelayClient {
                         if Task.isCancelled { break }
                         if line.hasPrefix("event:") {
                             currentEvent = line.dropFirst(6).trimmingCharacters(in: .whitespaces)
+                            if RTDBEventParser.shouldReconnect(eventType: currentEvent) {
+                                if currentEvent == "auth_revoked" || currentEvent == "cancel" {
+                                    await authClient.invalidateTokenOnly()
+                                    forceMemberRefresh = true
+                                }
+                                break
+                            }
                         } else if line.hasPrefix("data:") {
                             let payloadStr = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
                             if let data = payloadStr.data(using: .utf8) {
@@ -107,6 +141,13 @@ public actor RealtimeRelayClient {
                                 }
                             }
                         }
+                        if session.expiresAt.timeIntervalSinceNow <= 120 {
+                            await authClient.invalidateTokenOnly()
+                            break
+                        }
+                    }
+                    if !Task.isCancelled {
+                        try? await Task.sleep(for: .milliseconds(500))
                     }
                 } catch {
                     onStatusChange(false)
