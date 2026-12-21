@@ -80,6 +80,7 @@ fun HomeScreen(
     onPairMac: () -> Unit,
     onQuickSnap: () -> Unit,
     onSendClipboard: () -> Unit,
+    onSendPhotos: () -> Unit,
     onToggleScreenshots: (Boolean) -> Unit,
     onToggle2fa: (Boolean) -> Unit,
     onOpenProUpgrade: (String?) -> Unit
@@ -243,6 +244,58 @@ fun HomeScreen(
                             Text("Send Clipboard", color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text("Links & text", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                         }
+                    }
+                }
+
+                // Multi-photo Gallery Picker Action
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onSendPhotos)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(StudioColors.StudioTeal.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = null,
+                                tint = StudioColors.StudioTeal,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Send Photos from Gallery",
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Pick 1–15 photos to send at once",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 11.sp
+                            )
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Send photos",
+                            tint = StudioColors.StudioTeal,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
 

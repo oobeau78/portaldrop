@@ -12,11 +12,13 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -47,6 +49,7 @@ import com.portaloneagency.portaldrop.core.PairedMacStore
 import com.portaloneagency.portaldrop.core.QuickSnapRecovery
 import com.portaloneagency.portaldrop.core.TargetMode
 import com.portaloneagency.portaldrop.core.TransportChannel
+import com.portaloneagency.portaldrop.share.ShareReceiverActivity
 import com.portaloneagency.portaldrop.transport.DefaultTransportAdapter
 import com.portaloneagency.portaldrop.transport.FirebaseRelayClient
 import com.portaloneagency.portaldrop.transport.HandoffSender
@@ -121,6 +124,110 @@ class MainActivity : ComponentActivity() {
     }
 
     private var pendingSnapFile: File? = null
+
+    private val photoPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(ShareReceiverActivity.MAX_BULK_PHOTOS)
+    ) { uris ->
+        if (uris.isEmpty()) return@registerForActivityResult
+        val macs = store.listMacs()
+        if (macs.isEmpty()) {
+            statusMessage = "Pair a computer first"
+            return@registerForActivityResult
+        }
+        val batch = uris.take(ShareReceiverActivity.MAX_BULK_PHOTOS)
+        statusMessage = if (batch.size > 1) "Sending ${batch.size} photos…" else "Sending photo…"
+        lifecycleScope.launch(Dispatchers.IO) {
+            var sentCount = 0
+            var firstError: String? = null
+            try {
+                if (discovery.discoveredHashes().isEmpty()) {
+                    discovery.waitForAnyMatch(macs.map { it.pairHash }.toSet(), maxWaitMs = 2000L)
+                }
+                val sender = HandoffSender(store.deviceId(), DefaultTransportAdapter(discovery, relayClient))
+                val targets = sender.resolveTargets(macs, store.targetMode, store.selectedPairId)
+                val allowRelay = store.isProUnlocked
+
+                for ((index, uri) in batch.withIndex()) {
+                    try {
+                        val raw = contentResolver.openInputStream(uri)?.use { stream ->
+                            val bytes = stream.readBytes()
+                            if (bytes.size > 25_000_000) error("Selected image exceeds 25 MB limit")
+                            bytes
+                        }
+                        if (raw == null) {
+                            if (firstError == null) firstError = "Could not read selected photo"
+                            continue
+                        }
+                        val (compressed, mime) = ImageCompressor.compressForRelay(raw)
+                        val fallbackName = if (batch.size > 1) "Photo_${index + 1}.jpg" else "Photo.jpg"
+                        val filename = resolveDisplayName(uri, fallbackName)
+                        val outcomes = sender.send(
+                            targets = targets,
+                            kind = HandoffKind.PHOTO,
+                            plaintext = compressed,
+                            mimeType = mime,
+                            filename = filename,
+                            allowCloudRelay = allowRelay
+                        )
+                        val succeeded = outcomes.filter { it.success }
+                        if (succeeded.isNotEmpty()) {
+                            sentCount += 1
+                            withContext(Dispatchers.Main) {
+                                succeeded.forEach { out ->
+                                    val entry = ActivityEntry(
+                                        id = UUID.randomUUID().toString(),
+                                        kind = HandoffKind.PHOTO,
+                                        title = filename,
+                                        macName = out.mac.macName,
+                                        channel = out.channel
+                                    )
+                                    store.appendRecent(entry)
+                                    recent.add(0, entry)
+                                    if (recent.size > 15) recent.removeAt(recent.lastIndex)
+                                }
+                            }
+                        } else if (firstError == null) {
+                            firstError = outcomes.firstOrNull { !it.success }?.error
+                        }
+                    } catch (e: Exception) {
+                        if (firstError == null) firstError = e.message ?: "Send failed"
+                    }
+                }
+            } catch (e: Exception) {
+                if (firstError == null) firstError = e.message ?: "Send failed"
+            }
+
+            withContext(Dispatchers.Main) {
+                if (sentCount == 0 && !store.isProUnlocked && firstError?.contains("Cloud Relay") == true) {
+                    proSheetReason = "Your computer isn't on the same local Wi-Fi. Unlock PortalDrop Pro once for E2EE Cloud Relay anywhere."
+                    showProSheet = true
+                }
+                statusMessage = ShareReceiverActivity.formatResultToast(
+                    totalRequested = uris.size,
+                    cappedCount = batch.size,
+                    sentCount = sentCount,
+                    firstError = firstError
+                )
+            }
+        }
+    }
+
+    private fun resolveDisplayName(uri: Uri, fallback: String): String {
+        return try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) {
+                        val name = cursor.getString(idx)?.trim()
+                        if (!name.isNullOrEmpty()) return name
+                    }
+                }
+            }
+            fallback
+        } catch (_: Exception) {
+            fallback
+        }
+    }
 
     private val quickSnapLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         val file = QuickSnapRecovery.resolveFile(
@@ -377,6 +484,15 @@ class MainActivity : ComponentActivity() {
                                     val kind = if (text.startsWith("http://") || text.startsWith("https://")) HandoffKind.LINK else HandoffKind.TEXT
                                     sendPayload(kind, text.toByteArray(Charsets.UTF_8), null, text)
                                 }
+                            }
+                        },
+                        onSendPhotos = {
+                            if (macs.isEmpty()) {
+                                statusMessage = "Pair a computer first"
+                            } else {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
                             }
                         },
                         onToggleScreenshots = { enabled ->

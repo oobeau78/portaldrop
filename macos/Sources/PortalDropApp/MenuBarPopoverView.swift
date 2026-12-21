@@ -4,6 +4,8 @@ import PortalDropCore
 
 struct MenuBarPopoverView: View {
     @ObservedObject var coordinator: HandoffCoordinator
+    @ObservedObject var popoverState: PopoverState
+    let onTogglePin: () -> Void
     @Environment(\.colorScheme) private var colorScheme
     @State private var showingQR = false
     @State private var sendFeedback: String?
@@ -31,6 +33,20 @@ struct MenuBarPopoverView: View {
                 HStack(spacing: 8) {
                     statusPill
                     Spacer()
+                    Button(action: onTogglePin) {
+                        Image(systemName: popoverState.isPinned ? "pin.fill" : "pin")
+                            .font(.system(size: 11, weight: .semibold))
+                            .frame(width: 26, height: 24)
+                            .background(
+                                popoverState.isPinned ? StudioTheme.studioTeal : StudioTheme.obsidianCard,
+                                in: RoundedRectangle(cornerRadius: 7)
+                            )
+                            .foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                    .help(popoverState.isPinned ? "Unpin popover" : "Pin open for drag & drop")
+                    .accessibilityLabel(popoverState.isPinned ? "Unpin popover" : "Pin popover open")
+
                     Button(action: { showingQR.toggle() }) {
                         Label(showingQR ? "History" : "Pair Phone", systemImage: showingQR ? "clock" : "qrcode")
                             .font(.system(size: 11, weight: .semibold))
@@ -155,15 +171,19 @@ struct MenuBarPopoverView: View {
         .padding(14)
     }
 
+    @ViewBuilder
     private func historyRow(_ item: HandoffItem) -> some View {
-        HStack(spacing: 10) {
+        let rowContent = HStack(spacing: 10) {
             if let path = item.localFilePath, let img = NSImage(contentsOfFile: path) {
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary.opacity(0.6))
+                    .frame(width: 10)
                 Image(nsImage: img)
                     .resizable()
                     .scaledToFill()
                     .frame(width: 44, height: 44)
                     .clipShape(RoundedRectangle(cornerRadius: 6))
-                    .onDrag { NSItemProvider(object: URL(fileURLWithPath: path) as NSURL) }
             } else {
                 ZStack {
                     RoundedRectangle(cornerRadius: 6)
@@ -208,6 +228,41 @@ struct MenuBarPopoverView: View {
         .padding(8)
         .background(StudioTheme.cardBackground(colorScheme), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(StudioTheme.hairline(colorScheme), lineWidth: 1))
+
+        if let path = item.localFilePath {
+            rowContent
+                .onDrag {
+                    makeDragProvider(for: path)
+                } preview: {
+                    dragPreview(for: item, path: path)
+                }
+                .help("Drag into Finder or any app")
+        } else {
+            rowContent
+        }
+    }
+
+    private func makeDragProvider(for path: String) -> NSItemProvider {
+        let url = URL(fileURLWithPath: path)
+        return NSItemProvider(contentsOf: url) ?? NSItemProvider(object: url as NSURL)
+    }
+
+    private func dragPreview(for item: HandoffItem, path: String) -> some View {
+        HStack(spacing: 8) {
+            if let img = NSImage(contentsOfFile: path) {
+                Image(nsImage: img)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 40, height: 40)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+            }
+            Text(item.filename ?? "Image")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+        }
+        .padding(8)
+        .background(StudioTheme.obsidianRail, in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func copyAgain(_ item: HandoffItem) {

@@ -25,8 +25,8 @@ android {
         applicationId = "com.portaloneagency.portaldrop"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.0.5"
+        versionCode = 7
+        versionName = "1.0.6"
 
         // Production default is false so Play Billing enforces Pro unlock.
         // Pass -PopenTestingUnlockPro=true only if building an unlocked tester APK.

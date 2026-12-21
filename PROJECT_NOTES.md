@@ -10,6 +10,8 @@
 - **Android (`android/`):** Native Kotlin + Jetpack Compose Material 3, Android 16 (API 36) `JobScheduler` `TriggerContentUri` screenshot watcher, opt-in `NotificationListenerService` 2FA extractor, Full-HD EXIF-oriented Quick-Snap, Share Sheet, Mac→Phone clipboard polling, Google Play Billing 8.3.0 one-time Pro unlock (`portaldrop_pro_unlock`), and custom Studio Light-Table launcher icon. Signed Play Store release bundle at `android/dist/PortalDrop-1.0.2-signed.aab` (upload keystore stored safely at `~/.portaldrop-keystore/portaldrop-upload.jks`).
 
 ## Current Status (Where We Left Off)
+- **2026-12-21:**
+  - Updated Android (`MainActivity.kt`, `ShareReceiverActivity.kt`, `HomeScreen.kt`, `AndroidManifest.xml`, `build.gradle.kts`, unit tests) and macOS (`CornerHUDPanel.swift`, `MenuBarPopoverView.swift`, `PortalDropApp.swift`), and refreshed `firebase/public/downloads/PortalDrop-1.0.0-macOS.zip`.
 - **2026-12-04:**
   - Verified live on Beau's MacBook Air + Pixel 10 Pro: zero-tap screenshots (~1s), Apple Vision OCR, full-HD Quick-Snap, Share Sheet photos/links, real-world zero-tap 2FA login code handoff, and E2EE Firebase RTDB cellular relay.
   - Built and deployed Impeccable landing page (0 detector findings) with Mac + Windows downloads.

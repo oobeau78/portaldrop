@@ -223,4 +223,20 @@ class PortalDropUnitTests {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun shareReceiverFormatsBulkAndSingleToasts() {
+        val cls = com.portaloneagency.portaldrop.share.ShareReceiverActivity.Companion
+        assertEquals("Sent to computer ✓", cls.formatResultToast(1, 1, 1, null))
+        assertEquals("Network down", cls.formatResultToast(1, 1, 0, "Network down"))
+        assertEquals("PortalDrop send failed", cls.formatResultToast(1, 1, 0, null))
+        assertEquals("Sent 3 photos to computer ✓", cls.formatResultToast(3, 3, 3, null))
+        assertEquals(
+            "Sent 15 of 18 photos (max 15) ✓",
+            cls.formatResultToast(18, 15, 15, null)
+        )
+        assertEquals("Sent 2 of 5 photos", cls.formatResultToast(5, 5, 2, "Timeout"))
+        assertEquals("Timeout", cls.formatResultToast(4, 4, 0, "Timeout"))
+        assertEquals("PortalDrop send failed", cls.formatResultToast(4, 4, 0, null))
+    }
 }
