@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import PortalDropCore
 
@@ -17,6 +18,7 @@ final class PortalDropMain: NSObject, NSApplicationDelegate {
     private var coordinator: HandoffCoordinator!
     private var updateChecker: UpdateChecker!
     private var hudController: CornerHUDController!
+    private var cancellables = Set<AnyCancellable>()
 
     static func main() {
         let app = NSApplication.shared
@@ -43,17 +45,18 @@ final class PortalDropMain: NSObject, NSApplicationDelegate {
         }
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        updateStatusItemIcon(hasUpdate: false)
         if let button = statusItem.button {
-            if let img = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: "PortalDrop") {
-                img.isTemplate = true
-                button.image = img
-            } else {
-                button.title = "PD"
-            }
-            button.toolTip = "PortalDrop"
             button.action = #selector(togglePopover)
             button.target = self
         }
+
+        updateChecker.$availableUpdate
+            .receive(on: RunLoop.main)
+            .sink { [weak self] update in
+                self?.updateStatusItemIcon(hasUpdate: update != nil, version: update?.version)
+            }
+            .store(in: &cancellables)
 
         let pop = NSPopover()
         pop.behavior = .transient
@@ -74,6 +77,46 @@ final class PortalDropMain: NSObject, NSApplicationDelegate {
         // Open popover automatically on launch so the user immediately sees PortalDrop
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
             self?.togglePopover()
+        }
+    }
+
+    private func updateStatusItemIcon(hasUpdate: Bool, version: String? = nil) {
+        guard let button = statusItem.button else { return }
+        guard let base = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: "PortalDrop") else {
+            button.title = hasUpdate ? "PD•" : "PD"
+            button.toolTip = hasUpdate ? "PortalDrop — Update available" : "PortalDrop"
+            return
+        }
+
+        if !hasUpdate {
+            base.isTemplate = true
+            button.image = base
+            button.toolTip = "PortalDrop"
+            return
+        }
+
+        let size = NSSize(width: 22, height: 18)
+        let badged = NSImage(size: size, flipped: false) { rect in
+            // Draw base symbol tinted with menu bar label color
+            NSColor.labelColor.set()
+            let iconRect = NSRect(x: 1, y: 0, width: 17, height: 17)
+            let symbolConfig = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
+                .applying(.init(hierarchicalColor: .labelColor))
+            let tinted = base.withSymbolConfiguration(symbolConfig) ?? base
+            tinted.draw(in: iconRect)
+
+            // Draw amber update dot in top-right corner
+            let dotRect = NSRect(x: rect.width - 7, y: rect.height - 7, width: 6.5, height: 6.5)
+            NSColor.systemOrange.setFill()
+            NSBezierPath(ovalIn: dotRect).fill()
+            return true
+        }
+        badged.isTemplate = false
+        button.image = badged
+        if let version {
+            button.toolTip = "PortalDrop — Update available (v\(version))"
+        } else {
+            button.toolTip = "PortalDrop — Update available"
         }
     }
 
