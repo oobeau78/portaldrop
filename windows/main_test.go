@@ -57,3 +57,27 @@ func TestMDNSAnnouncementPacket(t *testing.T) {
 		t.Fatal("expected TXT record to include pairHash")
 	}
 }
+
+func TestVersionComparisonAndReleaseParsing(t *testing.T) {
+	if !isNewerVersion("v1.0.6", "1.0.5") {
+		t.Fatal("expected v1.0.6 > 1.0.5")
+	}
+	if !isNewerVersion("1.1.0", "1.0.9") {
+		t.Fatal("expected 1.1.0 > 1.0.9")
+	}
+	if isNewerVersion("v1.0.6", "1.0.6") {
+		t.Fatal("expected equal versions not to trigger update")
+	}
+	if isNewerVersion("1.0.5", "1.0.6") {
+		t.Fatal("expected older version not to trigger update")
+	}
+
+	raw := []byte(`{"tag_name":"v1.0.7","html_url":"https://github.com/oobeau78/portaldrop/releases/tag/v1.0.7","assets":[{"name":"PortalDrop-Windows.exe","browser_download_url":"https://example.com/PortalDrop-Windows.exe"}]}`)
+	info := parseReleaseUpdate(raw, "1.0.6")
+	if info == nil || info.Version != "1.0.7" || info.DownloadURL != "https://example.com/PortalDrop-Windows.exe" {
+		t.Fatalf("unexpected update info: %+v", info)
+	}
+	if parseReleaseUpdate(raw, "1.0.7") != nil {
+		t.Fatal("expected nil when already on latest version")
+	}
+}

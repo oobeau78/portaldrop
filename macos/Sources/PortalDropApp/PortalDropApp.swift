@@ -15,6 +15,7 @@ final class PortalDropMain: NSObject, NSApplicationDelegate {
     private var popover: NSPopover!
     private var popoverState = PopoverState()
     private var coordinator: HandoffCoordinator!
+    private var updateChecker: UpdateChecker!
     private var hudController: CornerHUDController!
 
     static func main() {
@@ -28,6 +29,8 @@ final class PortalDropMain: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         coordinator = HandoffCoordinator()
+        updateChecker = UpdateChecker()
+        updateChecker.startPeriodicChecks()
         hudController = CornerHUDController()
 
         hudController.onOpenTray = { [weak self] in
@@ -58,6 +61,7 @@ final class PortalDropMain: NSObject, NSApplicationDelegate {
         pop.contentViewController = NSHostingController(
             rootView: MenuBarPopoverView(
                 coordinator: coordinator,
+                updateChecker: updateChecker,
                 popoverState: popoverState,
                 onTogglePin: { [weak self] in
                     guard let self else { return }

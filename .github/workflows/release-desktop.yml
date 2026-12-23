@@ -84,6 +84,17 @@ jobs:
         with:
           go-version: "1.23"
 
+      - name: Determine version
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $ver = "${{ github.event.inputs.version }}"
+          } else {
+            $ver = "${{ github.ref_name }}".TrimStart("v")
+          }
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
       - name: Run Windows unit tests
         working-directory: windows
         run: go test -v ./...
@@ -102,7 +113,7 @@ jobs:
           $env:GOOS = "windows"
           $env:GOARCH = "amd64"
           $env:CGO_ENABLED = "0"
-          go build -trimpath -ldflags="-s -w" -o dist/PortalDrop.exe .
+          go build -trimpath -ldflags="-s -w -X main.appVersion=${{ steps.meta.outputs.version }}" -o dist/PortalDrop.exe .
 
       - name: Check Windows signing credentials
         id: signing

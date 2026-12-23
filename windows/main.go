@@ -332,6 +332,9 @@ func main() {
 	mdnsCtx, mdnsCancel := context.WithCancel(context.Background())
 	startMDNSAdvertiser(mdnsCtx, cfg.MacName, sha256Prefix12(cfg.PairID), localListenPort)
 
+	var updates updateState
+	startUpdateChecker(context.Background(), &updates)
+
 	var relayCancelMu sync.Mutex
 	var relayStreamCancel context.CancelFunc
 
@@ -468,16 +471,26 @@ func main() {
 			return
 		}
 
+		updateBanner := ""
+		if u := updates.get(); u != nil {
+			updateBanner = fmt.Sprintf(
+				`<div style="background:#FEF3C7;color:#92400E;padding:10px 20px;font-size:13px;font-weight:600;display:flex;justify-content:center;gap:12px;align-items:center;border-bottom:1px solid #FDE68A"><span>Update available: v%s (installed v%s)</span><a href="%s" target="_blank" rel="noopener noreferrer" style="color:#92400E;text-decoration:underline;font-weight:700">Download &rarr;</a></div>`,
+				html.EscapeString(u.Version),
+				html.EscapeString(appVersion),
+				html.EscapeString(u.DownloadURL),
+			)
+		}
+
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		fmt.Fprintf(w, `<!DOCTYPE html><html><head><meta charset="utf-8"><title>PortalDrop for Windows</title>
 <style>body{font-family:Segoe UI,sans-serif;background:#F6F7F9;color:#111621;margin:0}header{background:#111621;color:#fff;padding:18px 28px;font-weight:700;font-size:18px;display:flex;justify-content:space-between;align-items:center}main{max-width:520px;margin:36px auto;background:#fff;border:1px solid #DCE2EB;border-radius:14px;padding:28px;text-align:center}.qr-wrap{display:inline-block;border:1px solid #DCE2EB;border-radius:12px;padding:10px;background:#fff;margin:10px 0}.meta{font-family:Consolas,monospace;font-size:12px;color:#3D4A5C;margin-top:12px;line-height:1.6}button{margin-top:16px;background:transparent;border:1px solid #DCE2EB;color:#0F766E;font-weight:600;padding:7px 14px;border-radius:8px;cursor:pointer}button:hover{background:#F0FDFA}</style></head>
-<body><header><span>PortalDrop for Windows &middot; %s</span><span style="font-family:Consolas,monospace;font-size:12px;color:#5EEAD4">E2EE LOCAL + RELAY</span></header><main><h2>Pair Your Android Phone</h2>
+<body><header><span>PortalDrop for Windows &middot; %s</span><span style="font-family:Consolas,monospace;font-size:12px;color:#5EEAD4">v%s &middot; E2EE LOCAL + RELAY</span></header>%s<main><h2>Pair Your Android Phone</h2>
 <p>Open <strong>PortalDrop</strong> on Android &rarr; tap <strong>+ Pair Computer</strong> &rarr; scan this QR code.</p>
 <div class="qr-wrap">%s</div>
 <p class="meta">Pair ID Hash: %s &middot; 100%% Offline Local QR (AES-256-GCM)<br>Keep the PortalDrop window open while working.<br>Screenshots land straight on Ctrl+V and in Downloads\PortalDrop.</p>
 <form method="POST" action="/rotate"><button type="submit">Rotate Pairing Key</button></form>
-</main></body></html>`, html.EscapeString(snapshot.MacName), qrSVG, sha256Prefix12(snapshot.PairID))
+</main></body></html>`, html.EscapeString(snapshot.MacName), html.EscapeString(appVersion), updateBanner, qrSVG, sha256Prefix12(snapshot.PairID))
 	})
 
 	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", localListenPort))
@@ -492,7 +505,7 @@ func main() {
 	}
 
 	fmt.Println("==========================================")
-	fmt.Printf(" PortalDrop for Windows (%s)\n", cfg.MacName)
+	fmt.Printf(" PortalDrop for Windows v%s (%s)\n", appVersion, cfg.MacName)
 	fmt.Printf(" Pair Hash: %s (mDNS _portaldrop._tcp + LAN :%d)\n", sha256Prefix12(cfg.PairID), localListenPort)
 	fmt.Printf(" Pairing QR Page: http://127.0.0.1:%d\n", localListenPort)
 	fmt.Println("==========================================")

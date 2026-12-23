@@ -4,6 +4,7 @@ import PortalDropCore
 
 struct MenuBarPopoverView: View {
     @ObservedObject var coordinator: HandoffCoordinator
+    @ObservedObject var updateChecker: UpdateChecker
     @ObservedObject var popoverState: PopoverState
     let onTogglePin: () -> Void
     @Environment(\.colorScheme) private var colorScheme
@@ -60,6 +61,10 @@ struct MenuBarPopoverView: View {
             }
             .padding(14)
             .background(StudioTheme.obsidianRail)
+
+            if let update = updateChecker.availableUpdate {
+                updateBanner(update)
+            }
 
             if showingQR, let cfg = coordinator.config {
                 QRPairingView(
@@ -156,7 +161,7 @@ struct MenuBarPopoverView: View {
             Divider()
 
             HStack {
-                Text("E2EE · Auto-cleans 24h")
+                Text("v\(updateChecker.currentVersion) · E2EE · Auto-cleans 24h")
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -169,6 +174,26 @@ struct MenuBarPopoverView: View {
             }
         }
         .padding(14)
+    }
+
+    private func updateBanner(_ update: UpdateInfo) -> some View {
+        Button(action: { NSWorkspace.shared.open(update.downloadURL) }) {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                Text("Update available (v\(update.version))")
+                    .font(.system(size: 11, weight: .semibold))
+                Spacer()
+                Text("Download →")
+                    .font(.system(size: 11, weight: .bold))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(StudioTheme.relayAmber.opacity(0.18), in: Rectangle())
+            .foregroundStyle(colorScheme == .dark ? StudioTheme.relayAmber : Color(red: 0.58, green: 0.32, blue: 0.0))
+        }
+        .buttonStyle(.plain)
+        .help("Download PortalDrop v\(update.version)")
     }
 
     @ViewBuilder
