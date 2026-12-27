@@ -751,7 +751,7 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: var(--teal);
+      background: var(--teal-aa);
       color: #FFFFFF;
       text-decoration: none;
       font-weight: 600;
@@ -760,7 +760,7 @@
       border-radius: 8px;
       transition: background .14s ease, transform .14s ease;
     }
-    .footer-agency-btn:hover { background: var(--teal-aa); transform: translateY(-1px); }
+    .footer-agency-btn:hover { background: var(--teal-hover); transform: translateY(-1px); }
     .footer-bottom {
       padding-top: 22px;
       display: flex;
@@ -867,9 +867,9 @@
             </a>
           </div>
           <div class="hero-meta">
-            <span>macOS 14+ &middot; 540 KB universal DMG</span>
-            <span>Windows 10/11 &middot; 5.9 MB native</span>
-            <span>Android API 35</span>
+            <span>macOS 14+ &middot; 850 KB universal DMG</span>
+            <span>Windows 10/11 &middot; 6.2 MB native</span>
+            <span>Android 8+ &middot; Play Store Beta</span>
           </div>
         </div>
 
@@ -953,11 +953,11 @@
           <div class="proof-points">
             <div class="proof-item">
               <strong>Zero-Tap OS Triggers</strong>
-              <span>Android 15 MediaStore JobScheduler &amp; OS-bound 2FA listener—no battery-draining loops.</span>
+              <span>Android OS MediaStore JobScheduler &amp; OS-bound 2FA listener—no battery-draining loops.</span>
             </div>
             <div class="proof-item">
               <strong>Lightweight Native Desktop</strong>
-              <span>No Electron bloat. Native SwiftUI on Mac (540 KB universal DMG + Apple Vision OCR) and standalone Win32 companion on Windows.</span>
+              <span>No Electron bloat. Native SwiftUI on Mac (850 KB universal DMG + Apple Vision OCR) and standalone Win32 companion on Windows.</span>
             </div>
           </div>
         </div>
@@ -1055,7 +1055,7 @@
           <div>
             <h3>macOS</h3>
             <p>Native Swift 6 menu-bar utility with non-activating Corner HUD, drag-and-drop history, and on-device Apple Vision OCR.</p>
-            <div class="plat-meta">macOS 14+ (Apple Silicon &amp; Intel) &middot; PortalDrop-macOS.dmg (540 KB) &middot; <a href="https://github.com/oobeau78/portaldrop/releases/latest/download/SHA256SUMS.txt" style="color:inherit;text-decoration:underline">SHA-256</a></div>
+            <div class="plat-meta">macOS 14+ (Apple Silicon &amp; Intel) &middot; PortalDrop-macOS.dmg (850 KB) &middot; <a href="https://github.com/oobeau78/portaldrop/releases/latest/download/SHA256SUMS.txt" style="color:inherit;text-decoration:underline">SHA-256</a></div>
           </div>
           <a class="plat-btn" href="https://github.com/oobeau78/portaldrop/releases/latest/download/PortalDrop-macOS.dmg">Download for Mac</a>
         </div>
@@ -1063,17 +1063,20 @@
           <div>
             <h3>Windows</h3>
             <p>Lightweight standalone Windows x64 companion with browser QR pairing, instant Ctrl+V clipboard injection, and Downloads\PortalDrop archive.</p>
-            <div class="plat-meta">Windows 10/11 (x64) &middot; PortalDrop-Windows.exe (5.9 MB) &middot; <a href="https://github.com/oobeau78/portaldrop/releases/latest/download/SHA256SUMS.txt" style="color:inherit;text-decoration:underline">SHA-256</a></div>
+            <div class="plat-meta">Windows 10/11 (x64) &middot; PortalDrop-Windows.exe (6.2 MB) &middot; <a href="https://github.com/oobeau78/portaldrop/releases/latest/download/SHA256SUMS.txt" style="color:inherit;text-decoration:underline">SHA-256</a></div>
           </div>
           <a class="plat-btn" href="https://github.com/oobeau78/portaldrop/releases/latest/download/PortalDrop-Windows.exe">Download for Windows</a>
         </div>
         <div class="plat">
           <div>
-            <h3>Android</h3>
-            <p>Material 3 companion app built for Android 15 (API 35) with OS-native screenshot watching, Full-HD Quick-Snap, Share Sheet, and opt-in 2FA.</p>
-            <div class="plat-meta">com.portaloneagency.portaldrop</div>
+            <h3>Android (Play Store Beta)</h3>
+            <p>Material 3 companion app for Android 8.0+ with OS-native screenshot watching, Full-HD Quick-Snap, Share Sheet, and opt-in 2FA.</p>
+            <div class="plat-meta">Closed Beta &middot; Step 1: Join Google Group &rarr; Step 2: Install on Play</div>
           </div>
-          <a class="plat-btn outline" href="mailto:beau@portaloneagency.com?subject=PortalDrop%20Android%20Early%20Access">Request Play Store Beta</a>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <a class="plat-btn" href="https://groups.google.com/g/portaldrop-testers" target="_blank" rel="noopener noreferrer">1. Join Testers Google Group</a>
+            <a class="plat-btn outline" href="https://play.google.com/apps/testing/com.portaloneagency.portaldrop" target="_blank" rel="noopener noreferrer">2. Opt In on Google Play</a>
+          </div>
         </div>
       </div>
       <div class="install-tip">

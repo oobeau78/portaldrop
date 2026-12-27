@@ -116,14 +116,6 @@
     .page-hero {
       padding: 48px 0 52px;
     }
-    .page-kicker {
-      font-family: var(--mono);
-      font-size: 11.5px;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #5EEAD4;
-      margin-bottom: 10px;
-    }
     .page-hero h1 {
       font-family: var(--display);
       font-size: clamp(32px, 4vw, 46px);
@@ -400,7 +392,7 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: var(--teal);
+      background: var(--teal-aa);
       color: #FFFFFF;
       text-decoration: none;
       font-weight: 600;
@@ -409,7 +401,7 @@
       border-radius: 8px;
       transition: background .14s ease, transform .14s ease;
     }
-    .footer-agency-btn:hover { background: var(--teal-aa); transform: translateY(-1px); }
+    .footer-agency-btn:hover { background: var(--teal-hover); transform: translateY(-1px); }
     .footer-bottom {
       padding-top: 22px;
       display: flex;
@@ -462,9 +454,8 @@
       </nav>
 
       <section class="page-hero">
-        <div class="page-kicker">Setup Guide &amp; FAQ</div>
-        <h1>Get PortalDrop running in 30 seconds.</h1>
-        <p>First-time install steps for macOS Gatekeeper and Windows SmartScreen, QR pairing instructions, SHA-256 verification, and answers to common privacy and compatibility questions.</p>
+        <h1>Setup Guide &amp; FAQ</h1>
+        <p>Get PortalDrop running in 30 seconds: first-time install steps for macOS Gatekeeper and Windows SmartScreen, QR pairing instructions, SHA-256 verification, and answers to common privacy and compatibility questions.</p>
       </section>
     </div>
   </div>
@@ -487,7 +478,7 @@
             </ol>
             <p>Alternative Terminal command: <code>xattr -dr com.apple.quarantine /Applications/PortalDrop.app</code></p>
           </div>
-          <a class="card-link" href="https://github.com/oobeau78/portaldrop/releases/latest/download/PortalDrop-macOS.dmg">Download Mac DMG (540 KB)</a>
+          <a class="card-link" href="https://github.com/oobeau78/portaldrop/releases/latest/download/PortalDrop-macOS.dmg">Download Mac DMG (850 KB)</a>
         </div>
 
         <div class="setup-card">
@@ -501,21 +492,24 @@
             </ol>
             <p>Keep the PortalDrop window open while working—screenshots paste straight into <strong>Ctrl+V</strong> and save to <code>Downloads\PortalDrop</code>.</p>
           </div>
-          <a class="card-link" href="https://github.com/oobeau78/portaldrop/releases/latest/download/PortalDrop-Windows.exe">Download Windows EXE (5.9 MB)</a>
+          <a class="card-link" href="https://github.com/oobeau78/portaldrop/releases/latest/download/PortalDrop-Windows.exe">Download Windows EXE (6.2 MB)</a>
         </div>
 
         <div class="setup-card">
           <div>
-            <span class="step-badge">ANDROID 15+</span>
-            <h3>Pair Your Phone</h3>
+            <span class="step-badge">ANDROID 8+ &middot; CLOSED BETA</span>
+            <h3>Install &amp; Pair Your Phone</h3>
             <ol>
-              <li>Open <strong>PortalDrop</strong> on your Android phone and tap <strong>+ Pair Computer</strong>.</li>
-              <li>Scan the QR code shown in your Mac menu bar or Windows browser window.</li>
+              <li>Join the <a href="https://groups.google.com/g/portaldrop-testers" target="_blank" rel="noopener noreferrer" style="color:var(--teal-aa);font-weight:600">PortalDrop Testers Google Group</a>, then opt in on <a href="https://play.google.com/apps/testing/com.portaloneagency.portaldrop" target="_blank" rel="noopener noreferrer" style="color:var(--teal-aa);font-weight:600">Google Play Beta</a>.</li>
+              <li>Open <strong>PortalDrop</strong> on your Android phone, tap <strong>+ Pair Computer</strong>, and scan the QR code on your Mac or Windows PC.</li>
               <li>Enable <strong>Auto-Send Screenshots</strong> and (optionally) <strong>Auto-Send 2FA Codes</strong>.</li>
             </ol>
             <p>Your 256-bit AES-GCM encryption key is exchanged once via QR code and never leaves your devices.</p>
           </div>
-          <a class="card-link secondary" href="https://github.com/oobeau78/portaldrop/releases/latest/download/SHA256SUMS.txt">Verify SHA-256 Checksums</a>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <a class="card-link" href="https://groups.google.com/g/portaldrop-testers" target="_blank" rel="noopener noreferrer">1. Join Testers Google Group</a>
+            <a class="card-link secondary" href="https://play.google.com/apps/testing/com.portaloneagency.portaldrop" target="_blank" rel="noopener noreferrer">2. Opt In on Google Play</a>
+          </div>
         </div>
       </div>
     </section>
